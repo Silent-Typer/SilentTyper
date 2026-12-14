@@ -1,0 +1,343 @@
+using Avalonia.Threading;
+using SilentTyper.App.Services;
+using SilentTyper.Core;
+
+namespace SilentTyper.App.ViewModels;
+
+public sealed partial class MainWindowViewModel
+{
+    public int[] Delays { get; } = [3, 5, 10];
+    private int _startDelaySeconds = 5;
+    public int StartDelaySeconds
+    {
+        get => _startDelaySeconds;
+        set
+        {
+            if (value is not (3 or 5 or 10) || !IsEditable || !SetProperty(ref _startDelaySeconds, value)) return;
+            OnPropertyChanged(nameof(StartInstruction));
+            QueueSettingsSave();
+        }
+    }
+    private const string PreviewSample = "A little rhythm makes a difference. Small pauses, a quick correction, then back into the flow.";
+    private long _countdownStartedAt;
+    private long _previewStartedAt;
+    private int _countdownSuspended;
+    private readonly List<string> _previewElements = [];
+    private DispatcherTimer? _countdownTimer;
+    private readonly DispatcherTimer _remainingTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private int _previewGeneration;
+    private DispatcherTimer? _previewTimer;
+    private PreparedTypingRun? _previewRun;
+    private int _previewIndex;
+    private bool _isCountingDown;
+    private int _countdownSeconds;
+    private bool _isPreviewVisible;
+    private bool _isPreviewRunning;
+    private string _previewText = string.Empty;
+    private string _previewCaption = string.Empty;
+
+    public RelayCommand PrimaryCommand { get; private set; } = null!;
+    public RelayCommand PreviewCommand { get; private set; } = null!;
+    public RelayCommand DismissPreviewCommand { get; private set; } = null!;
+    public RelayCommand RevertHotkeysCommand { get; private set; } = null!;
+    public IReadOnlyList<string> TypingPresetOptions { get; } = ["Natural", "Thoughtful", "Fluent", "Constant", "Custom"];
+
+    public string SelectedPreset
+    {
+        get => TypingPreset.Find(CurrentTypingOptions())?.Name ?? "Custom";
+        set
+        {
+            if (!IsEditable) return;
+            var preset = TypingPreset.All.FirstOrDefault(item => item.Name == value);
+            if (preset is null) return;
+            WordsPerMinute = preset.Options.WordsPerMinute;
+            TimingMode = preset.Options.Mode;
+            CorrectionPercent = preset.Options.CorrectionPercent;
+            WpmVariabilityPercent = preset.Options.WpmVariabilityPercent;
+            SentencePauseMs = preset.Options.SentencePauseMs;
+            SentencePauseChance = preset.Options.SentencePauseChance;
+            OnPropertyChanged(nameof(SelectedPreset));
+            OnPropertyChanged(nameof(PresetDescription));
+        }
+    }
+
+    public string PresetDescription => TypingPreset.Find(CurrentTypingOptions())?.Description ??
+        "Your own combination of pace and rhythm. Adjust the controls below.";
+    public string SpeedDescription => WordsPerMinute switch
+    {
+        < 45 => "Slow and considered",
+        < 75 => "Comfortable, conversational pace",
+        < 110 => "Quick and confident",
+        _ => "Very fast typing"
+    };
+    public bool IsCountingDown => _isCountingDown;
+    public int CountdownSeconds => _countdownSeconds;
+    public bool HasSessionProgress => _controller.Snapshot.TotalTextElements > 0;
+    public bool HasSessionResult => !HasLiveSession && _sessionState is TypingSessionState.Completed or TypingSessionState.Stopped or TypingSessionState.Faulted;
+    public bool HasRemainder
+    {
+        get
+        {
+            var snapshot = _controller.Snapshot;
+            return !HasLiveSession && snapshot.CompletedTextElements < snapshot.TotalTextElements;
+        }
+    }
+    public string PrimaryActionLabel => IsCountingDown ? $"Cancel · {CountdownSeconds}s" : _sessionState switch
+    {
+        TypingSessionState.Typing => "Pause",
+        TypingSessionState.Paused => "Resume",
+        TypingSessionState.Preparing => "Preparing…",
+        _ => "Start typing"
+    };
+    public bool IsPreviewVisible { get => _isPreviewVisible; private set => SetProperty(ref _isPreviewVisible, value); }
+    public bool IsPreviewRunning
+    {
+        get => _isPreviewRunning;
+        private set
+        {
+            if (SetProperty(ref _isPreviewRunning, value)) OnPropertyChanged(nameof(PreviewActionLabel));
+        }
+    }
+    public string PreviewActionLabel => IsPreviewRunning ? "Stop preview" : "Preview rhythm";
+    public string PreviewText { get => _previewText; private set => SetProperty(ref _previewText, value); }
+    public string PreviewCaption { get => _previewCaption; private set => SetProperty(ref _previewCaption, value); }
+
+    private void InitializeWorkflow()
+    {
+        InitializeWorkspace();
+        PrimaryCommand = new RelayCommand(HandlePrimaryAction, () =>
+            IsCountingDown || _sessionState is TypingSessionState.Typing or TypingSessionState.Paused ||
+            (IsEditable && CharacterCount > 0 && !HasValidationMessage));
+        PreviewCommand = new RelayCommand(TogglePreview, () => IsEditable && !HasValidationMessage);
+        DismissPreviewCommand = new RelayCommand(StopPreview);
+        RevertHotkeysCommand = new RelayCommand(() =>
+        {
+            _suppressHotkeyDirty = true;
+            StartHotkey = AppliedStartHotkey;
+            ResumeHotkey = AppliedResumeHotkey;
+            PauseHotkey = AppliedPauseHotkey;
+            StopHotkey = AppliedStopHotkey;
+            _suppressHotkeyDirty = false;
+            OnPropertyChanged(nameof(HotkeyChangesPending));
+            HotkeyStatus = HotkeysAvailable ? "Shortcuts are active in every application." : "Choose available shortcuts and apply them.";
+        }, () => !HasLiveSession);
+        _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _countdownTimer.Tick += OnCountdownTick;
+        _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _previewTimer.Tick += OnPreviewTick;
+        _remainingTimer.Tick += (_, _) => RemainingText = CountdownText(_controller.Snapshot.Remaining);
+    }
+
+    private TypingOptions CurrentTypingOptions() => new(WordsPerMinute, TimingMode, CorrectionPercent, WpmVariabilityPercent, SentencePauseMs, SentencePauseChance);
+
+    private void TypingOptionsChanged()
+    {
+        RecalculateEstimate();
+        OnPropertyChanged(nameof(PauseLengthLabel));
+        OnPropertyChanged(nameof(PauseChanceLabel));
+        StopPreview();
+        OnPropertyChanged(nameof(SelectedPreset));
+        OnPropertyChanged(nameof(PresetDescription));
+        OnPropertyChanged(nameof(SpeedDescription));
+    }
+
+    private void HandlePrimaryAction()
+    {
+        if (IsCountingDown)
+        {
+            CancelCountdown();
+            return;
+        }
+        if (_sessionState == TypingSessionState.Typing)
+        {
+            _controller.Pause();
+            return;
+        }
+        if (_sessionState != TypingSessionState.Paused && (CharacterCount == 0 || HasValidationMessage)) return;
+
+        StopPreview();
+        ShowDraftCommand.Execute(null);
+        _isCountingDown = true;
+        _countdownSeconds = StartDelaySeconds;
+        _countdownStartedAt = _timeProvider.GetTimestamp();
+        Volatile.Write(ref _countdownSuspended, 0);
+        IsEditable = false;
+        StateLabel = "Starting soon";
+        StatusText = "Click the text field where you want to type. Escape or Stop cancels the countdown.";
+        NotifyCountdown();
+        _countdownTimer?.Start();
+    }
+
+    private void OnCountdownTick(object? sender, EventArgs eventArgs) => CheckCountdown();
+
+    internal void CheckCountdown()
+    {
+        if (_disposed || !IsCountingDown) return;
+        var elapsed = _timeProvider.GetElapsedTime(_countdownStartedAt).TotalSeconds;
+        if (Volatile.Read(ref _countdownSuspended) != 0 || elapsed > StartDelaySeconds + 2d)
+        {
+            CancelCountdown();
+            StatusText = "Countdown cancelled after an interruption. Start again when ready.";
+            return;
+        }
+        var remaining = StartDelaySeconds - elapsed;
+        if (remaining <= 0)
+        {
+            CancelCountdown(restoreStatus: false);
+            StartOrResume();
+            return;
+        }
+        var seconds = (int)Math.Ceiling(remaining);
+        if (seconds == _countdownSeconds) return;
+        _countdownSeconds = seconds;
+        NotifyCountdown();
+    }
+
+    public void CancelCountdown(bool restoreStatus = true)
+    {
+        _countdownTimer?.Stop();
+        if (!_isCountingDown) return;
+        _isCountingDown = false;
+        _countdownSeconds = 0;
+        if (restoreStatus)
+        {
+            UpdateSnapshot(_controller.Snapshot);
+            if (_sessionState != TypingSessionState.Paused) StatusText = "Countdown cancelled. Your draft is ready.";
+        }
+        NotifyCountdown();
+    }
+
+    private void NotifyCountdown()
+    {
+        OnPropertyChanged(nameof(IsCountingDown));
+        OnPropertyChanged(nameof(CountdownSeconds));
+        OnPropertyChanged(nameof(SessionHeading));
+        OnPropertyChanged(nameof(HasLiveSession));
+        OnPropertyChanged(nameof(HasStatusDetail));
+        OnPropertyChanged(nameof(StateBrush));
+        ClearTextCommand.RaiseCanExecuteChanged();
+        StopCommand.RaiseCanExecuteChanged();
+        ResetCommand.RaiseCanExecuteChanged();
+        ApplyHotkeysCommand.RaiseCanExecuteChanged();
+        RefreshWorkflowCommands();
+    }
+
+    private void RefreshWorkflowCommands()
+    {
+        OnPropertyChanged(nameof(StartInstruction));
+        OnPropertyChanged(nameof(PrimaryActionLabel));
+        OnPropertyChanged(nameof(HasSessionProgress));
+        OnPropertyChanged(nameof(HasSessionResult));
+        OnPropertyChanged(nameof(HasRemainder));
+        OnPropertyChanged(nameof(SessionHeading));
+        OnPropertyChanged(nameof(SessionDescription));
+        PrimaryCommand?.RaiseCanExecuteChanged();
+        PreviewCommand?.RaiseCanExecuteChanged();
+        RevertHotkeysCommand?.RaiseCanExecuteChanged();
+        UseRemainderCommand.RaiseCanExecuteChanged();
+    }
+
+    private async void TogglePreview()
+    {
+        if (IsPreviewRunning)
+        {
+            StopPreview();
+            return;
+        }
+        var generation = ++_previewGeneration;
+        var sample = SourceText.Length == 0 ? PreviewSample : SourceText;
+        var options = CurrentTypingOptions();
+        var seed = _planSeed;
+        IsPreviewRunning = true;
+        PreviewText = string.Empty;
+        PreviewCaption = "Preparing rhythm…";
+        try
+        {
+            PreparedTypingRun Build() => new TextScheduleBuilder().Prepare(sample, options, seed);
+            var run = sample.Length >= 1000 ? await Task.Run(Build) : Build();
+            if (_disposed || generation != _previewGeneration) return;
+            _previewRun = run;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            if (generation != _previewGeneration) return;
+            StopPreview();
+            StatusText = exception.Message;
+            return;
+        }
+        _previewElements.Clear();
+        _previewIndex = 0;
+        PreviewText = string.Empty;
+        PreviewCaption = SourceText.Length == 0 ? "A sample at your chosen pace · preview only" : $"Your first {Math.Min(100, _previewRun.TextElements.Count)} characters · preview only";
+        IsPreviewVisible = true;
+        IsPreviewRunning = true;
+        _previewStartedAt = _timeProvider.GetTimestamp();
+        _previewTimer?.Start();
+    }
+
+    private void OnPreviewTick(object? sender, EventArgs eventArgs) => CheckPreview();
+
+    internal void CheckPreview()
+    {
+        if (_disposed || !IsPreviewRunning || _previewRun is null) return;
+        var elapsed = _timeProvider.GetElapsedTime(_previewStartedAt);
+        bool More() => _previewIndex < _previewRun.Schedule.Count &&
+            (_previewIndex == 0 || _previewRun.Schedule[_previewIndex - 1].CompletedTextElements < 100);
+        while (More() && _previewRun.Schedule[_previewIndex].DueAt <= elapsed)
+        {
+            var action = _previewRun.Schedule[_previewIndex++].Action;
+            switch (action.Kind)
+            {
+                case InputActionKind.UnicodeText:
+                    _previewElements.AddRange(TextScheduleBuilder.ParseTextElements(action.Text ?? string.Empty));
+                    break;
+                case InputActionKind.Enter: _previewElements.Add("\n"); break;
+                case InputActionKind.Tab: _previewElements.Add("\t"); break;
+                case InputActionKind.Backspace:
+                    if (_previewElements.Count > 0) _previewElements.RemoveAt(_previewElements.Count - 1);
+                    break;
+            }
+            PreviewText = string.Concat(_previewElements);
+        }
+        if (More()) return;
+        _previewTimer?.Stop();
+        IsPreviewRunning = false;
+        PreviewCaption = "Preview complete. The final text stays exactly as you wrote it.";
+    }
+
+    private void StopPreview()
+    {
+        _previewGeneration++;
+        _previewTimer?.Stop();
+        IsPreviewRunning = false;
+        IsPreviewVisible = false;
+        _previewRun = null;
+    }
+
+    private void DisposeWorkflow()
+    {
+        _remainingTimer.Stop();
+        _permissionTimer?.Stop();
+        _countdownTimer?.Stop();
+        if (_countdownTimer is not null) _countdownTimer.Tick -= OnCountdownTick;
+        _previewTimer?.Stop();
+        if (_previewTimer is not null) _previewTimer.Tick -= OnPreviewTick;
+    }
+
+    private void OnWorkflowSuspending(object? sender, EventArgs eventArgs)
+    {
+        // Set the flag immediately, before a queued timer tick can expire after
+        // wake. The UI-thread callback then restores the visible idle/paused state.
+        Volatile.Write(ref _countdownSuspended, 1);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed) return;
+            if (IsCountingDown)
+            {
+                CancelCountdown();
+                StatusText = "Countdown cancelled when the computer went to sleep.";
+            }
+            StopPreview();
+        });
+    }
+}
