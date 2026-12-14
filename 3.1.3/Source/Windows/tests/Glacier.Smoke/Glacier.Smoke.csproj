@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained><OutputType>Exe</OutputType></PropertyGroup>
-<PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-  <TargetFramework>net10.0</TargetFramework>
-  <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
-</PropertyGroup>
-<ItemGroup><ProjectReference Include="../../src/Shared-UI/SilentTyper.App.csproj"/></ItemGroup>
-</Project>
