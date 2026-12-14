@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'feature/**', 'fix/**', 'experiment/**']
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 permissions:
