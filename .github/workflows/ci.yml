@@ -1,0 +1,118 @@
+name: SilentTyper
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/verified-updates-and-ci]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+  RestoreLockedMode: 'true'
+  NuGetAuditMode: all
+  NuGetAudit: 'true'
+
+jobs:
+  checks:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            tests
+            tools
+            docs
+            .github
+            packaging
+      - run: python3 tools/check.py && bash -n Build-Mac.command && bash -n tests/Check-Mac-Launch.command
+      - name: Validate release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: osx-arm64}
+          - {runner: windows-2025, platform: win-x64}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            tests
+            tools
+            docs
+            packaging
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            src/**/packages*.lock.json
+            tests/**/packages*.lock.json
+      - if: runner.os == 'macOS'
+        env:
+          SILENTTYPER_SIGN_IDENTITY: '-'
+        run: |
+          bash Build-Mac.command
+          python3 tools/verify_mac_zip.py artifacts/*/Downloads/*.zip
+          dotnet run --project tests/Glacier.Smoke -c Release
+      - if: runner.os == 'Windows'
+        run: ./Build-Windows.ps1
+      - name: Stage real package using a simulated older client
+        shell: bash
+        run: |
+          export ST_VERSION="$(cat VERSION)"
+          export ST_PACKAGE="$GITHUB_WORKSPACE/artifacts/$ST_VERSION/Downloads/SilentTyper-$ST_VERSION-${{ matrix.platform }}.tar.gz"
+          dotnet test tests/SilentTyper.Platform.Windows.Tests -c Release -p:PackageTest=true -p:Version=0.0.1 --filter FullyQualifiedName~StageBuiltRelease
+        working-directory: .
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.platform }}
+          path: artifacts/*/Downloads/*
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: packages
+      - name: Prepare draft for human verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          test "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .behind_by)" = 0
+          version="${GITHUB_REF_NAME#v}"
+          files=()
+          for os in osx-arm64 win-x64; do
+            for ext in zip tar.gz; do
+              file="packages/$os/$version/Downloads/SilentTyper-$version-$os.$ext"
+              test -s "$file"
+              files+=("$file")
+            done
+          done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes

@@ -1,0 +1,12 @@
+# Publishing an update
+
+1. Choose a higher stable MAJOR.MINOR.PATCH in VERSION. Use a patch for fixes, minor for compatible features and major for breaking changes. Review changes on main through a PR. Avoid prereleases in the stable feed.
+2. From a clean, up-to-date main, run git tag -a "v$(cat VERSION)" -m "SilentTyper $(cat VERSION)" and git push origin "v$(cat VERSION)". Never move a published tag. Keep release creation rights limited to trusted maintainers.
+3. Actions builds Windows x64 and Apple Silicon, tests both packages and prepares a draft release. Confirm two ZIP files for first installs and two tar.gz assets for in-app updates, named SilentTyper-VERSION-PLATFORM with platforms osx-arm64 and win-x64. Confirm GitHub reports a sha256 digest for each update asset. GitHub is the trust root. These checks do not protect against a compromised publisher account.
+4. Review release notes, test both native installs and a real upgrade from a previous version. CI creates development builds, with ad-hoc Mac signatures and unsigned Windows binaries. For trusted distribution, sign and notarize the app before generating both formats, replace draft assets and verify them again. Keep signing keys out of PR jobs. Publish the reviewed draft as latest only when ready. Update README first-install links through a PR.
+5. Use Settings → About → Check now to verify the new release. On the first transition, versions through 3.2.3 require a one-time manual install. Their README parser needs a matching version-folder ZIP link to advertise an upgrade. Use the Releases page directly for the transition or add a one-time compatibility ZIP and link. Retain the existing archives.
+6. If a release fails, stop distribution and ship a higher patch. The updater preserves the prior installation under .SilentTyper-*/Previous.app or Previous next to the app. Quit before restoring it to its original name. Verify the new app before removing previous copies. An immediate swap or launch-command failure attempts restoration. Later crashes and blocked helpers can require manual recovery.
+
+## Controls
+
+Keep the existing deletion and force-push protection. Enforce PRs with current maintainer approval, resolved threads, and successful Quality, Build osx-arm64 and Build win-x64 checks. Review sensitive changes explicitly. Keep both owner accounts protected by strong authentication. A second independent approval needs a third trusted reviewer. Keep workflow defaults read-only. Restrict tag and release access. No merge queue is needed for two people.
