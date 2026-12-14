@@ -2,8 +2,8 @@
 
 ## Coordinate before editing
 
-- Read CONTRIBUTING.md. Search open issues and PRs, including other branches touching the same files. Claim one unassigned issue, set one assignee, apply in progress and link the branch. Never claim another person's task. If you cannot post, ask the maintainer to coordinate.
-- Fetch origin. Create a fresh branch from origin/main for each task. Use feature/123-description, fix/123-description or experiment/123-description. Use one worktree per active branch. Check git status before editing. Never reset, clean, force-push, switch someone else's checkout, remove unrelated changes or disable existing functionality without explicit authorization.
+- Read CONTRIBUTING.md and check git status before editing. Work in the existing Silent-Typer folder. Keep release preparation, testing and packaging in that same checkout. Do not create sibling folders, worktrees or extra clones unless the user explicitly requests them.
+- For shared work, check open issues and PRs for overlapping assignments. Coordinate changes before editing the same files. Use an existing task branch when applicable. Use a short-lived branch in this folder when submitting a PR. Never switch away from someone else's changes, reset, clean, force-push, delete unrelated work or disable functionality without authorization.
 - Keep commits focused and imperative. Stage by path. Never push main directly. Publish branches, PRs, tags and releases only with permission.
 
 ## Architecture and safety

@@ -1,25 +1,23 @@
-# Parallel development
+# Working on SilentTyper
 
-Both developers start from independent clones. Use a partial clone to avoid downloading historical binaries.
+Use one local repository folder per developer. Open the existing Silent-Typer folder in GitHub Desktop or your editor. Edit the current app under src and run tests under tests. Build scripts write to artifacts inside the same folder. Historical version folders are archives.
 
-```sh
-git clone --filter=blob:none --sparse https://github.com/Silent-Typer/SilentTyper.git
-cd SilentTyper
-git sparse-checkout set src tests docs tools packaging .github
-gh issue list
-gh pr list
-```
+## Everyday changes
 
-Search by keyword and confirm ownership before starting. One assignee per issue, one task per branch. Apply bug, enhancement or task, one priority label and in progress. Mark sensitive changes review:security. Use the issue number in branch and PR. For example, after claiming issue 42, developer A can use the following commands.
+1. Check the current branch and changes. Fetch origin and update main before starting new work in a clean checkout.
+2. For a pull request, create a short-lived branch in this folder. In GitHub Desktop use Current Branch → New Branch. If you already edited files on main, choose to bring the changes to the new branch.
+3. Review the diff, test, commit and publish the branch. Open a pull request into main. Once merged, switch back to main, pull and delete the merged task branch.
+
+For a clean checkout, the terminal equivalent of starting work on issue 42 is
 
 ```sh
-gh issue edit 42 --add-assignee @me --add-label "in progress"
-git fetch origin
-git worktree add -b feature/42-editor ../st-42 origin/main
-cd ../st-42
+git status
+git switch main
+git pull --ff-only
+git switch -c feature/42-editor
 ```
 
-Developer B can work independently on issue 43 in fix/43-recovery at ../st-43. Give each AI agent its own issue and worktree. Codex desktop should use its configured worktrees directory. Run builds inside that checkout. Do not share generated folders.
+When collaborating, search open issues and pull requests first. Link the issue, assign one owner and flag sensitive changes for maintainer review. Coordinate overlapping files before editing. Run one task at a time in each checkout. Release preparation uses the same folder.
 
 ## Validate
 
