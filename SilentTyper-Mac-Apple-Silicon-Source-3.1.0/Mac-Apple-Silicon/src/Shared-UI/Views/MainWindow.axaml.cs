@@ -20,9 +20,14 @@ public sealed partial class MainWindow : Window
         OpenKeyHint.Text = "Cmd+O";
         ToolTip.SetTip(PasteButton, "Paste from clipboard (Cmd+V)");
         ToolTip.SetTip(SettingsButton, "Keyboard shortcuts (Cmd+2)");
-        ExtendClientAreaToDecorationsHint = false;
-        WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
-        MinimizeButton.IsVisible = MaximizeButton.IsVisible = CloseButton.IsVisible = CaptionDivider.IsVisible = false;
+        WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        DragRegion.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2) MaximizeWindow(this, e);
+            else BeginMoveDrag(e);
+            e.Handled = true;
+        };
 #endif
         Opened += (_, _) =>
         {

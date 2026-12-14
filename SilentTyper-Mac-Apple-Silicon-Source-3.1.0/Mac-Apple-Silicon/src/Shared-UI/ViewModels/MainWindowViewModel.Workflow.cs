@@ -50,6 +50,7 @@ public sealed partial class MainWindowViewModel
             if (!IsEditable) return;
             var preset = TypingPreset.All.FirstOrDefault(item => item.Name == value);
             if (preset is null) return;
+            UseExactInterval = false;
             WordsPerMinute = preset.Options.WordsPerMinute;
             TimingMode = preset.Options.Mode;
             CorrectionPercent = preset.Options.CorrectionPercent;
@@ -128,7 +129,7 @@ public sealed partial class MainWindowViewModel
         _remainingTimer.Tick += (_, _) => RemainingText = CountdownText(_controller.Snapshot.Remaining);
     }
 
-    private TypingOptions CurrentTypingOptions() => new(WordsPerMinute, TimingMode, CorrectionPercent, WpmVariabilityPercent, SentencePauseMs, SentencePauseChance);
+    private TypingOptions CurrentTypingOptions() => new(WordsPerMinute, TimingMode, CorrectionPercent, WpmVariabilityPercent, SentencePauseMs, SentencePauseChance, UseExactInterval ? ExactIntervalMs : null);
 
     private void TypingOptionsChanged()
     {

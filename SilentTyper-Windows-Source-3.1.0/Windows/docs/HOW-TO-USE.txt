@@ -1,16 +1,22 @@
-SilentTyper 3.1.0 | Glacier for Windows 10/11 x64 and Apple Silicon
+SilentTyper 3.1.1 | Glacier for Windows 10/11 x64 and Apple Silicon
 
 Close any earlier copy of SilentTyper, including the tray icon. On Windows, run SilentTyper.exe
 from the extracted folder. Keep the DLLs alongside it. No installation is needed.
 
-On Apple Silicon, run bash Build-Mac.command from the downloaded source
-folder. Grant Accessibility access in System Settings when prompted.
+On Apple Silicon, run Sign locally.command once beside the extracted app,
+then move SilentTyper.app to Applications. For a source build use Build-Mac.command. Grant Accessibility access in System Settings when prompted.
 Use Command+V to paste and Command+O to open a file.
 
 Paste a draft or open a plain text or Markdown file. Choose a style, then set
 10 to 250 words per minute. Changing speed preserves the chosen rhythm.
 Fine-tune adjusts pace variation and auto-fixed typos. Choose Human-like timing
 to enable both sliders. Preview plays up to 100 characters inside SilentTyper.
+
+In Typing speed, choose Exact interval per character and enter 12 to 60000 ms.
+250 ms is a quarter second, 500 ms is half a second, and 1000 ms is one second.
+This uses even spacing with no typos. Choose a preset to return to WPM.
+Sentence pauses are additional. Set them to zero for uninterrupted spacing.
+The schedule is exact. Actual delivery depends on the OS and destination.
 
 Fine-tune > Sentence pauses sets the extra time before the next sentence.
 Choose 0 to 3000 ms and a frequency from 0% to 100%. At 100% every detected

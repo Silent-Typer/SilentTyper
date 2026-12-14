@@ -47,11 +47,11 @@ public sealed class TextScheduleBuilder
             if (pauses.Remove(index)) extra += TimeSpan.FromMilliseconds(options.SentencePauseMs);
             return due + extra;
         }
-        var targetDuration = TimeSpan.FromSeconds(elements.Count * 12d / options.WordsPerMinute);
-        if (options.Mode == TimingMode.Constant)
+        var step = options.ExactIntervalMs ?? (12000d / options.WordsPerMinute);
+        var targetDuration = TimeSpan.FromMilliseconds(elements.Count * step);
+        if (options.ExactIntervalMs.HasValue || options.Mode == TimingMode.Constant)
         {
             // Even spacing needs neither word analysis nor a second pass to scale weights.
-            var step = 12000d / options.WordsPerMinute;
             var hold = (int)Math.Round(Math.Min(70d, step / 2));
             var even = new ScheduledInput[elements.Count];
             for (var i = 0; i < even.Length; i++)

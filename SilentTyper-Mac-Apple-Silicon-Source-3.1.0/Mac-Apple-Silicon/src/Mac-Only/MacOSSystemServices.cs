@@ -2,6 +2,11 @@ using SilentTyper.Core;
 
 namespace SilentTyper.Platform.MacOS;
 
+public static class MacOSApplication
+{
+    public static void SetDockIcon() => NativeMethods.SetDockIcon();
+}
+
 public sealed class MacOSSystemSessionMonitor : ISystemSessionMonitor
 {
     private readonly ManualResetEventSlim _ready = new();

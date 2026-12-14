@@ -8,6 +8,14 @@ namespace SilentTyper.Platform.MacOS.Tests;
 public sealed class MacOSPlatformTests
 {
     [TestMethod]
+    public void NativeShortcutHandlerLoadsOnMac()
+    {
+        if (!OperatingSystem.IsMacOS()) Assert.Inconclusive("Requires macOS Carbon.");
+        using var service = new MacOSGlobalHotkeyService();
+        Assert.IsTrue(service.HandlerInstalled);
+    }
+
+    [TestMethod]
     public void HotkeyValidationRejectsDuplicatesAndMissingModifiers()
     {
         var duplicate = new Dictionary<HotkeyCommand, HotkeyGesture>

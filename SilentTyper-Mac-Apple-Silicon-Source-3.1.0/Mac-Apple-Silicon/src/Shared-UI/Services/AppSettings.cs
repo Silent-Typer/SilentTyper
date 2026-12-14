@@ -9,6 +9,8 @@ public sealed class AppSettings
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int StartDelaySeconds { get; set; } = 5;
+    public bool UseExactInterval { get; set; }
+    public int ExactIntervalMs { get; set; } = 250;
     public int WordsPerMinute { get; set; } = 60;
     public TimingMode TimingMode { get; set; } = TimingMode.HumanLike;
     public int CorrectionPercent { get; set; } = 2;

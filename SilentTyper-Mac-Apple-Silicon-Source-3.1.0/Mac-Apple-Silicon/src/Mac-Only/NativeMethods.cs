@@ -28,6 +28,7 @@ internal static class NativeMethods
     internal const uint CgEventTapDisabledByUserInput = 0xFFFFFFFF;
 
     internal const uint CgKeyboardEventKeycode = 9;
+    internal const uint CgEventSourceUnixProcessId = 41;
     internal const uint CgEventSourceUserData = 42;
 
     internal const ulong CgEventFlagMaskShift = 1UL << 17;
@@ -76,6 +77,47 @@ internal static class NativeMethods
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void PowerCallback(nint referenceContext, uint service, uint messageType, nint messageArgument);
+
+    [DllImport(ApplicationServices)]
+    private static extern nint AXUIElementCreateApplication(int pid);
+
+    [DllImport(ApplicationServices)]
+    private static extern int AXUIElementCopyAttributeValue(nint app, nint attribute, out nint value);
+
+    [DllImport(ApplicationServices)]
+    private static extern int AXUIElementSetMessagingTimeout(nint app, float seconds);
+
+    [DllImport(CoreFoundation)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    internal static extern bool CFEqual(WindowRef first, WindowRef second);
+
+    internal sealed class WindowRef(nint value) : System.Runtime.InteropServices.SafeHandle(value, true)
+    {
+        public override bool IsInvalid => handle == 0;
+        protected override bool ReleaseHandle()
+        {
+            CFRelease(handle);
+            return true;
+        }
+    }
+
+    internal static WindowRef? FocusedWindow(int pid)
+    {
+        var app = AXUIElementCreateApplication(pid);
+        if (app == 0) return null;
+        var key = CFStringCreateWithCString(0, "AXFocusedWindow", CfStringEncodingUtf8);
+        try
+        {
+            AXUIElementSetMessagingTimeout(app, 0.08f);
+            return key != 0 && AXUIElementCopyAttributeValue(app, key, out var window) == 0 && window != 0
+                ? new WindowRef(window) : null;
+        }
+        finally
+        {
+            if (key != 0) CFRelease(key);
+            CFRelease(app);
+        }
+    }
 
     [DllImport(ApplicationServices)]
     [return: MarshalAs(UnmanagedType.I1)]
@@ -129,6 +171,38 @@ internal static class NativeMethods
 
     [DllImport(ObjC)]
     private static extern void objc_autoreleasePoolPop(nint pool);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern nint SendPointerArgument(nint receiver, nint selector, nint argument);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern void SetImage(nint receiver, nint selector, nint image);
+
+    [DllImport(ObjC)]
+    private static extern void objc_release(nint value);
+
+    // Finder reads Info.plist. Set the running Dock image too, after Avalonia
+    // has initialized NSApplication, even when Launch Services cached an old icon.
+    internal static void SetDockIcon()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "SilentTyper.icns"));
+        if (!File.Exists(path)) return;
+        var app = ObjcSendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+        var file = CFStringCreateWithCString(0, path, CfStringEncodingUtf8);
+        if (file == 0) return;
+        nint image = 0;
+        try
+        {
+            var allocated = ObjcSendPointer(objc_getClass("NSImage"), sel_registerName("alloc"));
+            image = SendPointerArgument(allocated, sel_registerName("initWithContentsOfFile:"), file);
+            if (image != 0) SetImage(app, sel_registerName("setApplicationIconImage:"), image);
+        }
+        finally
+        {
+            if (image != 0) objc_release(image);
+            CFRelease(file);
+        }
+    }
 
     // Looked up on first use (not at type load) so tests on Windows still work.
     private static readonly Lazy<(nint Workspace, nint Shared, nint Frontmost, nint Pid)> Objc = new(() => (
@@ -195,7 +269,7 @@ internal static class NativeMethods
     internal static extern void CGEventKeyboardSetUnicodeString(
         nint eventReference,
         nuint stringLength,
-        [In] char[] unicodeString);
+        [In, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.U2)] char[] unicodeString);
 
     [DllImport(CoreGraphics)]
     internal static extern void CGEventSetIntegerValueField(nint eventReference, uint field, long value);
@@ -279,7 +353,8 @@ internal static class NativeMethods
     internal static extern nint GetApplicationEventTarget();
 
     [DllImport(Carbon)]
-    internal static extern int InstallApplicationEventHandler(
+    internal static extern int InstallEventHandler(
+        nint target,
         CarbonEventHandler handler,
         uint eventTypeCount,
         [In] EventTypeSpec[] eventTypes,

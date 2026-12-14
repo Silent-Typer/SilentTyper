@@ -90,7 +90,8 @@ public sealed record TypingOptions(
     int CorrectionPercent,
     int WpmVariabilityPercent = 35,
     int SentencePauseMs = 0,
-    int SentencePauseChance = 100)
+    int SentencePauseChance = 100,
+    int? ExactIntervalMs = null)
 {
     public const int MinimumWordsPerMinute = 10;
     public const int MaximumWordsPerMinute = 250;
@@ -101,6 +102,7 @@ public sealed record TypingOptions(
 
     public void Validate()
     {
+        if (ExactIntervalMs is < 12 or > 60000) throw new ArgumentOutOfRangeException(nameof(ExactIntervalMs));
         if (SentencePauseMs is < 0 or > 3000) throw new ArgumentOutOfRangeException(nameof(SentencePauseMs));
         if (SentencePauseChance is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(SentencePauseChance));
         if (!Enum.IsDefined(Mode)) throw new ArgumentOutOfRangeException(nameof(Mode), "Choose constant or human-like timing.");

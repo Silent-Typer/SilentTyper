@@ -10,6 +10,22 @@ public sealed class TextScheduleBuilderTests
     private readonly TextScheduleBuilder _builder = new();
 
     [TestMethod]
+    [DataRow(12)]
+    [DataRow(250)]
+    [DataRow(500)]
+    [DataRow(1000)]
+    [DataRow(60000)]
+    public void FixedIntervalsCountGraphemesAndAddOnlyExplicitPauses(int ms)
+    {
+        var options = new TypingOptions(60, TimingMode.HumanLike, 100, 100, 333, 100, ms);
+        var run = _builder.Prepare("Hello. Next \U0001F44B\U0001F3FD", options, 42);
+        Assert.AreEqual(13, run.Schedule.Count);
+        for (var i = 0; i < run.Schedule.Count; i++)
+            Assert.AreEqual(TimeSpan.FromMilliseconds((i + 1) * ms + (i >= 7 ? 333 : 0)), run.Schedule[i].DueAt);
+        Assert.AreEqual(run.Schedule[^1].DueAt, run.TargetDuration);
+    }
+
+    [TestMethod]
     public void PausesIncludeOnlyRealBoundariesAndPreserveTheRhythm()
     {
         const string text = "Dr. Patel paid 3.14. “Really?!”\r\nYes… Done.  ";

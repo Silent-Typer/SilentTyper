@@ -16,6 +16,7 @@ public sealed class MacOSForegroundTargetService : IForegroundTargetService
     private readonly int _currentProcessId = Environment.ProcessId;
 
     private static readonly TimeSpan WindowRecheckInterval = TimeSpan.FromMilliseconds(250);
+    private NativeMethods.WindowRef? _focusedWindow;
     private long _lastWindowCheck;
     private bool _lastWindowMatched;
 
@@ -51,6 +52,8 @@ public sealed class MacOSForegroundTargetService : IForegroundTargetService
         var displayName = string.IsNullOrWhiteSpace(window?.Title)
             ? processName
             : $"{processName} — {window!.Title}";
+        _focusedWindow?.Dispose();
+        _focusedWindow = NativeMethods.FocusedWindow(processId);
         _lastWindowCheck = 0;
         return new TargetDescriptor(
             ToId(window?.WindowNumber ?? 0, processId),
@@ -93,15 +96,25 @@ public sealed class MacOSForegroundTargetService : IForegroundTargetService
     // times per second; the process check above runs on every keystroke.
     private bool WindowStillFront(uint expectedWindow, int processId)
     {
-        if (expectedWindow == 0) return true;
+        if (expectedWindow == 0 && _focusedWindow is null) return true;
         var now = Environment.TickCount64;
         if (_lastWindowCheck != 0 && now - _lastWindowCheck < WindowRecheckInterval.TotalMilliseconds)
         {
             return _lastWindowMatched;
         }
 
-        var window = GetFrontmostWindow(processId);
-        _lastWindowMatched = window is null || window.WindowNumber == expectedWindow;
+        // Spelling suggestions and floating panels can lead the CG list without
+        // taking keyboard focus. Prefer the actual AX window when available.
+        if (_focusedWindow is { } original)
+        {
+            using var current = NativeMethods.FocusedWindow(processId);
+            _lastWindowMatched = current is not null && NativeMethods.CFEqual(original, current);
+        }
+        else
+        {
+            var window = GetFrontmostWindow(processId);
+            _lastWindowMatched = window is not null && window.WindowNumber == expectedWindow;
+        }
         _lastWindowCheck = now;
         return _lastWindowMatched;
     }

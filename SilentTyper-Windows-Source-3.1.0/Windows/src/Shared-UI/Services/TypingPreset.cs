@@ -17,7 +17,7 @@ public sealed record TypingPreset(string Name, string Description, TypingOptions
     ];
 
     public static TypingPreset? Find(TypingOptions options) => All.FirstOrDefault(preset =>
-        preset.Options.Mode == options.Mode &&
+        options.ExactIntervalMs is null && preset.Options.Mode == options.Mode &&
         preset.Options.SentencePauseMs == options.SentencePauseMs &&
         (options.SentencePauseMs == 0 || preset.Options.SentencePauseChance == options.SentencePauseChance) &&
         (options.Mode == TimingMode.Constant ||

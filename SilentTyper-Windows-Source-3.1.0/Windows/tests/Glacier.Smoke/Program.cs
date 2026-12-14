@@ -139,6 +139,17 @@ internal static class Program
             }
             if (id == "Speed")
             {
+                var toggle = w.FindControl<CheckBox>("ExactToggle")!;
+                toggle.IsChecked = true;
+                Layout();
+                var field = w.FindControl<NumericUpDown>("ExactField")!;
+                field.Value = 501;
+                Layout();
+                if (!field.IsEffectivelyVisible || !m.UseExactInterval || m.ExactIntervalMs != 501 ||
+                    m.WordsPerMinuteLabel != "501 ms") throw new Exception("Exact interval binding failed");
+                Render("Exact");
+                toggle.IsChecked = false;
+                Layout();
                 Step("MoreWordsPerMinute");
                 if (m.WordsPerMinute != 190) throw new Exception("Increment failed");
                 Step("LessWordsPerMinute");

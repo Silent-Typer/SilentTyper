@@ -12,7 +12,7 @@
 # permission working across rebuilds.
 set -euo pipefail
 
-version="${1:-3.1.0}"
+version="${1:-3.1.1}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
 cd "$here"

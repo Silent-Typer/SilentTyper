@@ -27,23 +27,30 @@ public sealed class MacOSGlobalHotkeyService : IGlobalHotkeyService
                 EventKind = NativeMethods.EventHotKeyPressed
             }
         };
-        var result = NativeMethods.InstallApplicationEventHandler(
-            _handler,
-            (uint)eventTypes.Length,
-            eventTypes,
-            0,
-            out _handlerReference);
-        if (result != 0 || _handlerReference == 0)
+        try
         {
-            throw new InvalidOperationException($"macOS could not install the global shortcut handler (OSStatus {result}).");
+            var result = NativeMethods.InstallEventHandler(
+                NativeMethods.GetApplicationEventTarget(), _handler,
+                (uint)eventTypes.Length, eventTypes, 0, out _handlerReference);
+            if (result != 0) _handlerReference = 0;
+        }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException)
+        {
+            _handlerReference = 0;
         }
     }
 
+    public bool HandlerInstalled => _handlerReference != 0;
     public event EventHandler<HotkeyCommand>? CommandPressed;
 
     public bool Register(IReadOnlyDictionary<HotkeyCommand, HotkeyGesture> hotkeys, out string errorMessage)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_handlerReference == 0)
+        {
+            errorMessage = "macOS global shortcuts unavailable. Use the window controls.";
+            return false;
+        }
         if (!Validate(hotkeys, out errorMessage))
         {
             return false;

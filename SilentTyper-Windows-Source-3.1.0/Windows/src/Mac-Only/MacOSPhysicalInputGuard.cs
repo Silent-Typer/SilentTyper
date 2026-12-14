@@ -151,7 +151,9 @@ public sealed class MacOSPhysicalInputGuard : IPhysicalInputGuard
 
         if (NativeMethods.CGEventGetIntegerValueField(
                 eventReference,
-                NativeMethods.CgEventSourceUserData) == MacOSInputInjector.EventMarker)
+                NativeMethods.CgEventSourceUserData) == MacOSInputInjector.EventMarker ||
+            NativeMethods.CGEventGetIntegerValueField(
+                eventReference, NativeMethods.CgEventSourceUnixProcessId) == Environment.ProcessId)
         {
             return eventReference;
         }

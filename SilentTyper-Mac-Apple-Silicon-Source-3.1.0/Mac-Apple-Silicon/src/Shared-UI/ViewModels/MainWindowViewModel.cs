@@ -96,6 +96,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _settingsService = settingsService;
         _timeProvider = timeProvider ?? TimeProvider.System;
         var settings = settingsService.Load();
+        _useExactInterval = settings.UseExactInterval;
+        _exactIntervalMs = Math.Clamp(settings.ExactIntervalMs, 12, 60000);
         _wordsPerMinute = settings.WordsPerMinute;
         _startDelaySeconds = settings.StartDelaySeconds is 3 or 10 ? settings.StartDelaySeconds : 5;
         _timingMode = settings.TimingMode;
@@ -203,7 +205,35 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string WordsPerMinuteLabel => $"{WordsPerMinute} wpm";
+    private bool _useExactInterval;
+    private int _exactIntervalMs;
+
+    public bool UseExactInterval
+    {
+        get => _useExactInterval;
+        set
+        {
+            if (SetProperty(ref _useExactInterval, value)) IntervalChanged();
+        }
+    }
+
+    public int ExactIntervalMs
+    {
+        get => _exactIntervalMs;
+        set
+        {
+            if (SetProperty(ref _exactIntervalMs, Math.Clamp(value, 12, 60000))) IntervalChanged();
+        }
+    }
+
+    private void IntervalChanged()
+    {
+        OnPropertyChanged(nameof(WordsPerMinuteLabel));
+        TypingOptionsChanged();
+        QueueSettingsSave();
+    }
+
+    public string WordsPerMinuteLabel => UseExactInterval ? $"{ExactIntervalMs} ms" : $"{WordsPerMinute} wpm";
 
     public TimingMode TimingMode
     {
@@ -696,7 +726,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void RecalculateEstimate()
     {
-        var duration = TimeSpan.FromSeconds(CharacterCount * 12d / Math.Max(WordsPerMinute, 1));
+        var duration = TimeSpan.FromMilliseconds(CharacterCount * (UseExactInterval ? ExactIntervalMs : 12000d / Math.Max(WordsPerMinute, 1)));
         EstimatedDuration = CountdownText(duration + TimeSpan.FromMilliseconds((double)_pauseCounts[SentencePauseChance] * SentencePauseMs));
     }
 
@@ -772,6 +802,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private AppSettings CreateSettingsSnapshot() => new()
     {
+        UseExactInterval = UseExactInterval,
+        ExactIntervalMs = ExactIntervalMs,
         WordsPerMinute = WordsPerMinute,
         StartDelaySeconds = StartDelaySeconds,
         TimingMode = TimingMode,

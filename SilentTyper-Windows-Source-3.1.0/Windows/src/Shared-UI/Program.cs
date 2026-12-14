@@ -23,7 +23,7 @@ internal static class Program
             ? "Local\\SilentTyper.Desktop.SingleInstance"
             : "SilentTyper.Desktop.SingleInstance";
         _singleInstanceMutex = new Mutex(true, mutexName, out var ownsMutex);
-        if (!allowMultiple && (!ownsMutex || HasAnotherSilentTyperProcess()))
+        if (!allowMultiple && (!ownsMutex || (OperatingSystem.IsWindows() && HasAnotherSilentTyperProcess())))
         {
 #if MACOS
             Console.Error.WriteLine("Another SilentTyper is already running. Quit it before opening a new copy.");
@@ -42,6 +42,11 @@ internal static class Program
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(applicationArguments);
+        }
+        catch (Exception error)
+        {
+            Services.DiagnosticLog.Write("Application failed", error);
+            throw;
         }
         finally
         {

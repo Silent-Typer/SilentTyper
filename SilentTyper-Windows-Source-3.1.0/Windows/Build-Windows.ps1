@@ -1,9 +1,9 @@
 # Builds the Windows version of SilentTyper.
 # Run from PowerShell:   .\Build-Windows.ps1
-# Result:                ..\Finished-Apps\Windows\Glacier-3.1.0\SilentTyper.exe  (+ a .zip to share)
+# Result:                ..\Finished-Apps\Windows\Glacier-3.1.1\SilentTyper.exe  (+ a .zip to share)
 [CmdletBinding()]
 param(
-    [string]$Version = "3.1.0",
+    [string]$Version = "3.1.1",
     [switch]$SkipTests
 )
 

@@ -132,20 +132,21 @@ public sealed partial class MainWindowViewModel
         ResetPermissionCommand = new RelayCommand(() =>
         {
             _permissions.ResetPermissions();
-            StatusText = "Old permission entry removed. Switch SilentTyper on again in System Settings.";
+            StatusText = "Check Accessibility for this copy of SilentTyper. Enable it and reopen if needed.";
         });
         _needsPermission = !_permissions.HasRequiredPermissions;
-        if (!_needsPermission) return;
+        if (!IsMac && !_needsPermission) return;
 
         // Re-check every second so the app starts working the moment access is
         // granted - no restart needed.
         _permissionTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _permissionTimer.Tick += (_, _) =>
         {
-            if (!_permissions.HasRequiredPermissions) return;
-            _permissionTimer?.Stop();
-            NeedsPermission = false;
-            StatusText = "Permission granted. You're ready to type.";
+            var missing = !_permissions.HasRequiredPermissions;
+            if (missing == NeedsPermission) return;
+            NeedsPermission = missing;
+            if (IsEditable) StatusText = missing ? "Enable Accessibility for this copy of SilentTyper."
+                : "Permission granted. You're ready to type.";
         };
         _permissionTimer.Start();
     }

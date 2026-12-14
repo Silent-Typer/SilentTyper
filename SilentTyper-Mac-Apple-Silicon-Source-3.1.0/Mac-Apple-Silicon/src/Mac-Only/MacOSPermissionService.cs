@@ -27,7 +27,6 @@ public sealed class MacOSPermissionService : IPermissionService
     public void ResetPermissions()
     {
         RunQuietly("/usr/bin/tccutil", $"reset Accessibility {BundleId}");
-        RunQuietly("/usr/bin/tccutil", $"reset ListenEvent {BundleId}");
         Prompt();
         OpenSettings();
     }
@@ -36,7 +35,7 @@ public sealed class MacOSPermissionService : IPermissionService
     {
         try
         {
-            return NativeMethods.AXIsProcessTrusted();
+            return NativeMethods.AXIsProcessTrusted() && NativeMethods.CGPreflightPostEventAccess();
         }
         catch (Exception)
         {
@@ -50,7 +49,8 @@ public sealed class MacOSPermissionService : IPermissionService
     {
         try
         {
-            NativeMethods.PromptForAccessibility();
+            if (NativeMethods.AXIsProcessTrusted()) NativeMethods.CGRequestPostEventAccess();
+            else NativeMethods.PromptForAccessibility();
         }
         catch (Exception)
         {
