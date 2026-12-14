@@ -1,0 +1,884 @@
+diff --git a/3.1.4/Source/Mac/docs/HOW-TO-USE.txt b/3.1.6/Source/Mac/docs/HOW-TO-USE.txt
+index 39e482d..73f0cc7 100644
+--- a/3.1.4/Source/Mac/docs/HOW-TO-USE.txt
++++ b/3.1.6/Source/Mac/docs/HOW-TO-USE.txt
+@@ -1,9 +1,9 @@
+-SilentTyper 3.1.4 | Glacier for Windows 10/11 x64 and Apple Silicon
++SilentTyper 3.1.6 | Glacier for Windows 10/11 x64 and Apple Silicon
+ 
+ Close any earlier copy of SilentTyper, including the tray icon. On Windows, run SilentTyper.exe
+ from the extracted folder. Keep the DLLs alongside it. No installation is needed.
+ 
+-On Apple Silicon, extract the 3.1.4 Mac ZIP and move SilentTyper.app to Applications. For a source build use Build-Mac.command. Grant Accessibility access in System Settings when prompted.
++On Apple Silicon, extract the 3.1.6 Mac ZIP and move SilentTyper.app to Applications. For a source build use Build-Mac.command. Grant Accessibility access in System Settings when prompted.
+ Use Command+V to paste and Command+O to open a file.
+ 
+ Paste a draft or open a plain text or Markdown file. Choose a style, then set
+@@ -56,3 +56,23 @@ the copy in Applications. Start again after permission is granted.
+ Preferences offers sound cues, minimize to tray and optional draft restoration.
+ Settings and saved drafts use the same local SilentTyper folder as version 2.
+ The Windows build is unsigned. The local Mac build is not notarized.
++
++Saved typing profiles
++Open the typing style menu at the bottom left and choose Saved profiles.
++Set your pace, rhythm, sentence pauses, corrections and start delay before
++saving. Give the profile a name. Select a saved profile and choose Apply
++to use it, or Update to replace it with your current settings. Choose Delete
++and confirm to remove it. Profiles stay on this device. They exclude drafts,
++shortcuts and privacy preferences.
++
++Recovery
++Turn on Remember draft and progress locally in Preferences to enable recovery.
++After an interruption, choose Review remaining or Keep full draft. Compare
++the text with the destination before restarting. The checkpoint can lag by a
++few characters, and SilentTyper cannot verify what another app accepted.
++Undo recovery brings back the full draft. Stopping or finishing clears progress.
++
++Diagnostics
++Open Preferences and choose Run diagnostics. Check again refreshes the results.
++Keyboard events are created locally without typing into another app. For a
++delivery test, choose Load sample draft, then start in a blank editor.
+diff --git a/3.1.4/Source/Mac/packaging/mac/Info.plist b/3.1.6/Source/Mac/packaging/mac/Info.plist
+index f0b39ed..1e5423f 100644
+--- a/3.1.4/Source/Mac/packaging/mac/Info.plist
++++ b/3.1.6/Source/Mac/packaging/mac/Info.plist
+@@ -19,9 +19,9 @@
+     <key>CFBundlePackageType</key>
+     <string>APPL</string>
+     <key>CFBundleShortVersionString</key>
+-    <string>3.1.4</string>
++    <string>3.1.6</string>
+     <key>CFBundleVersion</key>
+-    <string>3.1.4</string>
++    <string>3.1.6</string>
+     <key>LSApplicationCategoryType</key>
+     <string>public.app-category.utilities</string>
+     <key>LSMinimumSystemVersion</key>
+diff --git a/3.1.4/Source/Mac/src/Mac-Only/MacOSInputInjector.cs b/3.1.6/Source/Mac/src/Mac-Only/MacOSInputInjector.cs
+index ed7c740..7db1bf4 100644
+--- a/3.1.4/Source/Mac/src/Mac-Only/MacOSInputInjector.cs
++++ b/3.1.6/Source/Mac/src/Mac-Only/MacOSInputInjector.cs
+@@ -17,6 +17,18 @@ public sealed class MacOSInputInjector : IInputInjector
+     public MacOSInputInjector() : this(NativeMethods.CGEventPost) { }
+     internal MacOSInputInjector(Action<uint, nint> post) => _post = post;
+ 
++    public static bool CheckEventCreation()
++    {
++        // Capture the native down/up pair locally. Never post a diagnostic key.
++        var count = 0;
++        var probe = new MacOSInputInjector((_, e) =>
++        {
++            if (NativeMethods.CGEventGetIntegerValueField(e, NativeMethods.CgEventSourceUserData) == EventMarker)
++                count++;
++        });
++        return probe.PostText("A", 1).Success && count == 2;
++    }
++
+     public InjectionResult PrepareForSession()
+     {
+         if (!MacOSPermissionService.IsTrusted())
+diff --git a/3.1.4/Source/Mac/src/Shared-Engine/packages.lock.json b/3.1.6/Source/Mac/src/Shared-Engine/packages.lock.json
+index 6afd678..2eb88c8 100644
+--- a/3.1.4/Source/Mac/src/Shared-Engine/packages.lock.json
++++ b/3.1.6/Source/Mac/src/Shared-Engine/packages.lock.json
+@@ -1,6 +1,14 @@
+ {
+   "version": 2,
+   "dependencies": {
+-    "net10.0": {}
++    "net10.0": {
++      "Microsoft.NET.ILLink.Tasks": {
++        "type": "Direct",
++        "requested": "[10.0.10, )",
++        "resolved": "10.0.10",
++        "contentHash": "f5VCIE7AJpd5YvzNTeMGVzQIgyE9tX+AreTYwQF+REbu+DZo/2Ae+jNSwhPEYrVz6RRkd7y8ubXjk6Nn6Ka+Cg=="
++      }
++    },
++    "net10.0/osx-arm64": {}
+   }
+ }
+\ No newline at end of file
+diff --git a/3.1.6/Source/Mac/src/Shared-UI/Services/LocalWorkspace.cs b/3.1.6/Source/Mac/src/Shared-UI/Services/LocalWorkspace.cs
+new file mode 100644
+index 0000000..db4c832
+--- /dev/null
++++ b/3.1.6/Source/Mac/src/Shared-UI/Services/LocalWorkspace.cs
+@@ -0,0 +1,80 @@
++using System.Security.Cryptography;
++using System.Text;
++using System.Text.Json;
++using SilentTyper.Core;
++
++namespace SilentTyper.App.Services;
++
++public sealed record TypingProfile(string Name, TypingOptions Options, int IntervalMs, decimal DelaySeconds)
++{
++    public override string ToString() => Name;
++    [System.Text.Json.Serialization.JsonIgnore]
++    public string Description => (Options.ExactIntervalMs is int ms ? $"{ms} ms per key" : $"{Options.WordsPerMinute} wpm") +
++        $"  ·  {DelaySeconds:0.###} s delay";
++}
++
++internal sealed record RecoveryPoint(string Fingerprint, int Completed)
++{
++    public static string Identify(string draft) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(draft)));
++}
++
++public sealed partial class SettingsService
++{
++    private long _progressRevision;
++
++    internal void SaveProgress(RecoveryPoint? point, bool immediately)
++    {
++        // An older worker must never recreate a cleared checkpoint or rewind a newer one.
++        var revision = Interlocked.Increment(ref _progressRevision);
++        void Commit()
++        {
++            lock (_ioSync)
++            {
++                if (revision == Volatile.Read(ref _progressRevision))
++                    WriteLocal("recovery.json", point);
++            }
++        }
++        if (immediately || point is null) Commit();
++        else _ = Task.Run(Commit);
++    }
++
++    internal T? ReadLocal<T>(string file) where T : class
++    {
++        try
++        {
++            lock (_ioSync)
++            {
++                var path = Path.Combine(_directory, file);
++                return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), _jsonOptions) : null;
++            }
++        }
++        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
++        {
++            DiagnosticLog.Write($"Could not read {file}", error);
++            return null;
++        }
++    }
++
++    internal bool WriteLocal<T>(string file, T? data) where T : class
++    {
++        try
++        {
++            lock (_ioSync)
++            {
++                var path = Path.Combine(_directory, file);
++                if (data is null) File.Delete(path);
++                else
++                {
++                    Directory.CreateDirectory(_directory);
++                    AtomicWrite(path, JsonSerializer.Serialize(data, _jsonOptions));
++                }
++            }
++            return true;
++        }
++        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
++        {
++            DiagnosticLog.Write($"Could not update {file}", error);
++            return false;
++        }
++    }
++}
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/Services/SettingsService.cs b/3.1.6/Source/Mac/src/Shared-UI/Services/SettingsService.cs
+index 8cdc6de..eba98cc 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/Services/SettingsService.cs
++++ b/3.1.6/Source/Mac/src/Shared-UI/Services/SettingsService.cs
+@@ -4,7 +4,7 @@ using SilentTyper.Core;
+ 
+ namespace SilentTyper.App.Services;
+ 
+-public sealed class SettingsService
++public sealed partial class SettingsService
+ {
+     private readonly object _ioSync = new();
+     private readonly string _directory;
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/SilentTyper.App.csproj b/3.1.6/Source/Mac/src/Shared-UI/SilentTyper.App.csproj
+index b1a34fe..7bb0f1b 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/SilentTyper.App.csproj
++++ b/3.1.6/Source/Mac/src/Shared-UI/SilentTyper.App.csproj
+@@ -5,7 +5,7 @@
+     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(EnableWindowsTargeting)' != 'true'">net10.0</TargetFrameworks>
+     <AssemblyName>SilentTyper</AssemblyName>
+     <RootNamespace>SilentTyper.App</RootNamespace>
+-    <Version>3.1.4</Version>
++    <Version>3.1.6</Version>
+     <PublishSingleFile>false</PublishSingleFile>
+     <PublishTrimmed>false</PublishTrimmed>
+     <SelfContained>true</SelfContained>
+diff --git a/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Tools.cs b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Tools.cs
+new file mode 100644
+index 0000000..824b631
+--- /dev/null
++++ b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Tools.cs
+@@ -0,0 +1,206 @@
++using System.Globalization;
++using SilentTyper.App.Services;
++using SilentTyper.Core;
++
++namespace SilentTyper.App.ViewModels;
++
++public sealed partial class MainWindowViewModel
++{
++    private const string ProfileFile = "profiles.json";
++    private const string RecoveryFile = "recovery.json";
++    private string _profileName = "";
++    private string _profileMessage = "";
++    private TypingProfile? _selectedProfile;
++    private bool _confirmDelete;
++    private string _diagnostics = "";
++    private string? _sessionFingerprint;
++    private int _checkpoint;
++    private int _recoveryOffset;
++
++    public IReadOnlyList<TypingProfile> Profiles { get; private set; } = [];
++    public string ProfileName
++    {
++        get => _profileName;
++        set { if (SetProperty(ref _profileName, value ?? "")) ProfileMessage = ""; }
++    }
++    public string ProfileMessage { get => _profileMessage; private set => SetProperty(ref _profileMessage, value); }
++    public string Diagnostics { get => _diagnostics; private set => SetProperty(ref _diagnostics, value); }
++    public bool HasProfile => SelectedProfile is not null;
++    public string ProfileSummary => SelectedProfile?.Description ?? "Select a saved profile to apply or update it.";
++    public string DeleteLabel => _confirmDelete ? "Confirm delete" : "Delete";
++    public TypingProfile? SelectedProfile
++    {
++        get => _selectedProfile;
++        set
++        {
++            if (!SetProperty(ref _selectedProfile, value)) return;
++            ResetProfileAction();
++            OnPropertyChanged(nameof(HasProfile));
++            OnPropertyChanged(nameof(ProfileSummary));
++        }
++    }
++
++    public void ResetProfileAction()
++    {
++        _confirmDelete = false;
++        OnPropertyChanged(nameof(DeleteLabel));
++        ProfileMessage = "";
++    }
++
++    private static bool ValidProfile(TypingProfile? profile)
++    {
++        if (profile?.Options is null || string.IsNullOrWhiteSpace(profile.Name) || profile.Name.Length > 40 ||
++            profile.IntervalMs is < 12 or > 60000 || !ValidDelay(profile.DelaySeconds)) return false;
++        try { profile.Options.Validate(); return true; }
++        catch (ArgumentException) { return false; }
++    }
++
++    private void LoadWorkspace()
++    {
++        Profiles = (_settingsService.ReadLocal<TypingProfile[]>(ProfileFile) ?? [])
++            .Where(ValidProfile).DistinctBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
++        SelectedProfile = Profiles.FirstOrDefault();
++        var point = _settingsService.ReadLocal<RecoveryPoint>(RecoveryFile);
++        if (point is null) return;
++        if (AutosaveDraft && point.Completed > 0 && point.Completed < CharacterCount &&
++            point.Fingerprint == RecoveryPoint.Identify(SourceText))
++            _recoveryOffset = point.Completed;
++        else ClearRecovery();
++    }
++
++    public void SaveProfile(bool update)
++    {
++        if (!IsEditable || (update && !HasProfile)) return;
++        ResetProfileAction();
++        var name = update ? SelectedProfile!.Name : ProfileName.Trim();
++        if (name.Length is 0 or > 40 || name.Any(char.IsControl))
++        {
++            ProfileMessage = "Enter a name with 1 to 40 characters.";
++            return;
++        }
++        if (!update && Profiles.Any(p => StringComparer.OrdinalIgnoreCase.Equals(p.Name, name)))
++        {
++            ProfileMessage = "Name already used. Select the profile and choose Update.";
++            return;
++        }
++        if (InvalidDelay) { ProfileMessage = "Choose a valid delay in Typing time first."; return; }
++        var profile = new TypingProfile(name, CurrentTypingOptions(), ExactIntervalMs, StartDelaySeconds);
++        var next = update ? Profiles.Select(p => p == SelectedProfile ? profile : p) : Profiles.Append(profile);
++        if (!StoreProfiles(next.ToArray(), profile)) return;
++        ProfileName = "";
++        ProfileMessage = update ? "Updated with current settings." : "Profile saved on this device.";
++    }
++
++    private bool StoreProfiles(TypingProfile[] profiles, TypingProfile? selected)
++    {
++        if (!_settingsService.WriteLocal(ProfileFile, profiles))
++        {
++            ProfileMessage = "Could not save profiles. Check local storage.";
++            return false;
++        }
++        Profiles = profiles;
++        OnPropertyChanged(nameof(Profiles));
++        SelectedProfile = selected;
++        return true;
++    }
++
++    public void DeleteProfile()
++    {
++        if (!IsEditable || SelectedProfile is null) return;
++        if (!_confirmDelete)
++        {
++            _confirmDelete = true;
++            OnPropertyChanged(nameof(DeleteLabel));
++            ProfileMessage = "Delete the selected profile from this device?";
++            return;
++        }
++        ResetProfileAction();
++        var next = Profiles.Where(p => p != SelectedProfile).ToArray();
++        if (StoreProfiles(next, next.FirstOrDefault())) ProfileMessage = "Profile deleted.";
++    }
++
++    public void ApplyProfile()
++    {
++        if (!IsEditable || SelectedProfile is not { } profile) return;
++        ResetProfileAction();
++        var options = profile.Options;
++        WordsPerMinute = options.WordsPerMinute;
++        TimingMode = options.Mode;
++        CorrectionPercent = options.CorrectionPercent;
++        WpmVariabilityPercent = options.WpmVariabilityPercent;
++        SentencePauseMs = options.SentencePauseMs;
++        SentencePauseChance = options.SentencePauseChance;
++        ExactIntervalMs = options.ExactIntervalMs ?? profile.IntervalMs;
++        UseExactInterval = options.ExactIntervalMs.HasValue;
++        StartDelaySeconds = profile.DelaySeconds;
++        ProfileMessage = $"Applied {profile.Name}.";
++    }
++
++    public void RunDiagnostics()
++    {
++        if (!IsEditable) return;
++        var allowed = RefreshPermissions();
++        var access = IsMac ? (allowed ? "Accessibility and posting enabled" : PermissionDetail) :
++            "Windows may block elevated destinations.";
++        var keys = HotkeysAvailable ? $"Shortcuts registered · Start {AppliedStartHotkey}" : HotkeyStatus;
++        string events;
++        try
++        {
++#if MACOS
++            var ok = SilentTyper.Platform.MacOS.MacOSInputInjector.CheckEventCreation();
++#else
++            var ok = SilentTyper.Platform.Windows.WindowsInputInjector.CheckEventCreation();
++#endif
++            events = ok ? "Keyboard event creation passed" : "Keyboard event creation failed";
++        }
++        catch (Exception error)
++        {
++            DiagnosticLog.Write("Keyboard check failed", error);
++            events = "Keyboard check unavailable";
++        }
++        var version = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3);
++        Diagnostics = $"SilentTyper {version}  ·  {(IsMac ? "macOS" : "Windows")}\n\n{access}\n\n{keys}\n\n{events}";
++    }
++
++    public bool HasRecovery => _recoveryOffset > 0;
++    public bool CanOpenCountdown => !IsDraftEmpty && !HasRecovery;
++    public string RecoveryMessage => $"Interrupted session · {_recoveryOffset:N0} of {CharacterCount:N0} characters recorded";
++    public void RecoverRemaining()
++    {
++        if (!IsEditable || !HasRecovery) return;
++        var offsets = StringInfo.ParseCombiningCharacters(SourceText);
++        if (_recoveryOffset < offsets.Length) ReplaceDraft(SourceText[offsets[_recoveryOffset]..], "Undo recovery");
++    }
++
++    public void ClearRecovery()
++    {
++        _sessionFingerprint = null;
++        _checkpoint = _recoveryOffset = 0;
++        _settingsService.SaveProgress(null, immediately: true);
++        OnPropertyChanged(nameof(HasRecovery));
++        OnPropertyChanged(nameof(CanOpenCountdown));
++    }
++
++    private void TrackRecovery(SessionSnapshot snapshot)
++    {
++        if (!AutosaveDraft) return;
++        if (snapshot.State is TypingSessionState.Completed or TypingSessionState.Stopped)
++        {
++            if (_sessionFingerprint is not null || HasRecovery) ClearRecovery();
++            return;
++        }
++        if (snapshot.State is not (TypingSessionState.Typing or TypingSessionState.Paused or TypingSessionState.Faulted)) return;
++        var flush = snapshot.State != TypingSessionState.Typing;
++        if (snapshot.CompletedTextElements == 0 || snapshot.CompletedTextElements >= snapshot.TotalTextElements ||
++            (!flush && snapshot.CompletedTextElements <= _checkpoint)) return;
++        // Keep only a draft fingerprint and grapheme offset. Never duplicate the draft.
++        _sessionFingerprint ??= RecoveryPoint.Identify(SourceText);
++        if (_checkpoint == 0)
++        {
++            _draftDebounce?.Cancel();
++            _settingsService.SaveDraft(SourceText);
++        }
++        _checkpoint = snapshot.CompletedTextElements;
++        _settingsService.SaveProgress(new RecoveryPoint(_sessionFingerprint, _checkpoint), immediately: flush);
++    }
++}
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Workflow.cs b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Workflow.cs
+index b546632..a2cdede 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Workflow.cs
++++ b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.Workflow.cs
+@@ -227,6 +227,7 @@ public sealed partial class MainWindowViewModel
+         }
+         if (_sessionState != TypingSessionState.Paused && (CharacterCount == 0 || HasValidationMessage)) return;
+ 
++        if (HasRecovery) return;
+         if ((_sessionState != TypingSessionState.Paused && InvalidDelay) || !CheckTypingPermission()) return;
+         StopPreview();
+         ShowDraftCommand.Execute(null);
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.cs b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.cs
+index a788300..bb8c89e 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.cs
++++ b/3.1.6/Source/Mac/src/Shared-UI/ViewModels/MainWindowViewModel.cs
+@@ -166,6 +166,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+ 
+         InitializeWorkflow();
+         RecalculateTextMetrics();
++        LoadWorkspace();
+     }
+ 
+     public IReadOnlyList<string> TimingModeOptions { get; } = ["Constant", "Human-like"];
+@@ -183,9 +184,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+         set
+         {
+             if (!SetProperty(ref _sourceText, value)) return;
++            if (HasRecovery || _sessionFingerprint is not null) ClearRecovery();
+             if (value != _undoExpectedDraft) _draftBeforeChange = null;
+             RecalculateTextMetrics();
+             OnPropertyChanged(nameof(IsDraftEmpty));
++            OnPropertyChanged(nameof(CanOpenCountdown));
+             NotifyDraftUndo();
+             OnPropertyChanged(nameof(DraftStorageLabel));
+             ClearTextCommand.RaiseCanExecuteChanged();
+@@ -332,7 +335,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+             if (!SetProperty(ref _autosaveDraft, value)) return;
+             OnPropertyChanged(nameof(DraftStorageLabel));
+             _draftDebounce?.Cancel();
+-            if (value) _settingsService.SaveDraft(SourceText); else _settingsService.DeleteDraft();
++            if (value) _settingsService.SaveDraft(SourceText);
++            else
++            {
++                ClearRecovery();
++                _settingsService.DeleteDraft();
++            }
+             QueueSettingsSave();
+         }
+     }
+@@ -476,7 +484,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+ 
+     private async Task StartOrResumeAsync(bool countdownElapsed = false)
+     {
+-        if (_disposed || !CheckTypingPermission()) return;
++        if (_disposed || HasRecovery || !CheckTypingPermission()) return;
+         CancelCountdown(restoreStatus: false);
+         StopPreview();
+         // Draft and preference changes already queue a save, and Dispose flushes both.
+@@ -639,6 +647,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+     private void UpdateSnapshot(SessionSnapshot snapshot)
+     {
+         if (_disposed) return;
++        if (snapshot.State == TypingSessionState.Preparing && _sessionFingerprint is not null)
++            ClearRecovery();
++        TrackRecovery(snapshot);
+         if (snapshot.State != _lastLoggedState)
+         {
+             DiagnosticLog.WriteSession(snapshot);
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/Views/MainWindow.Glacier.cs b/3.1.6/Source/Mac/src/Shared-UI/Views/MainWindow.Glacier.cs
+index f91c355..554941b 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/Views/MainWindow.Glacier.cs
++++ b/3.1.6/Source/Mac/src/Shared-UI/Views/MainWindow.Glacier.cs
+@@ -54,6 +54,8 @@ public sealed partial class MainWindow
+         panel.Classes.Add("open");
+         panel.IsVisible = Shield.IsVisible = true;
+         Model.EditingShortcuts = panel == SettingsPanel;
++        if (panel == ProfilesPanel) Model.ResetProfileAction();
++        if (panel == DiagnosticsPanel) Model.RunDiagnostics();
+         if (panel == PreviewPanel) Model.PreviewCommand.Execute(null);
+         if (panel == SpeedPanel) SpeedSlider.Focus();
+         RefreshSelection();
+@@ -74,6 +76,19 @@ public sealed partial class MainWindow
+         if (Model.IsEditable && IsActive) DraftEditor.Focus();
+     }
+ 
++    private void SaveProfile(object? sender, RoutedEventArgs e) => Model.SaveProfile(false);
++    private void UpdateProfile(object? sender, RoutedEventArgs e) => Model.SaveProfile(true);
++    private void ApplyProfile(object? sender, RoutedEventArgs e) => Model.ApplyProfile();
++    private void DeleteProfile(object? sender, RoutedEventArgs e) => Model.DeleteProfile();
++    private void RunChecks(object? sender, RoutedEventArgs e) => Model.RunDiagnostics();
++    private void RecoverDraft(object? sender, RoutedEventArgs e) => Model.RecoverRemaining();
++    private void KeepDraft(object? sender, RoutedEventArgs e) => Model.ClearRecovery();
++    private void UseTestDraft(object? sender, RoutedEventArgs e)
++    {
++        CloseMenu();
++        Model.ImportDraft("First sentence. Another one! Third? Café 👋");
++    }
++
+     private void Dismiss(object? sender, RoutedEventArgs e) => CloseMenu();
+     private void Outside(object? sender, PointerPressedEventArgs e) => CloseMenu();
+ 
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/Views/MainWindow.axaml b/3.1.6/Source/Mac/src/Shared-UI/Views/MainWindow.axaml
+index bad789f..d82b377 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/Views/MainWindow.axaml
++++ b/3.1.6/Source/Mac/src/Shared-UI/Views/MainWindow.axaml
+@@ -244,6 +244,16 @@
+         </Grid>
+       </Border>
+       <StackPanel Grid.Row="1">
++        <Border IsVisible="{Binding HasRecovery}" Background="#182920" CornerRadius="10" Padding="12,8" Margin="0,6">
++          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
++            <StackPanel VerticalAlignment="Center" Spacing="3">
++              <TextBlock FontWeight="SemiBold" Text="{Binding RecoveryMessage}" Foreground="#80E6A4"/>
++              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Check the last few characters against your destination before starting."/>
++            </StackPanel>
++            <Button Grid.Column="1" Classes="quiet" Content="Keep full draft" Click="KeepDraft"/>
++            <Button Grid.Column="2" Classes="primary positive" Content="Review remaining" x:Name="RecoverButton" Click="RecoverDraft"/>
++          </Grid>
++        </Border>
+         <Border IsVisible="{Binding NeedsPermission}" Background="#301C1D" CornerRadius="10" Padding="12,8" Margin="0,6">
+           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+             <StackPanel Spacing="3">
+@@ -337,7 +347,7 @@
+               <TextBlock VerticalAlignment="Center" Text="Preview"/>
+             </StackPanel>
+           </Button>
+-          <Button HorizontalAlignment="Stretch" x:Name="LaunchButton" Padding="5,0" Classes="primary positive" Tag="Launch" Click="MenuClick" Grid.Column="7" IsEnabled="{Binding !IsDraftEmpty}">
++          <Button HorizontalAlignment="Stretch" x:Name="LaunchButton" Padding="5,0" Classes="primary positive" Tag="Launch" Click="MenuClick" Grid.Column="7" IsEnabled="{Binding CanOpenCountdown}">
+             <Grid ColumnDefinitions="68,1,60" ToolTip.Tip="Typing time including pauses, excluding the start countdown">
+               <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                 <Path Width="12" Height="14" Data="M1,1 L12,7 L1,13 Z" Fill="#052715"/>
+@@ -432,6 +442,30 @@
+               <Path Grid.Column="2" Classes="mark" Width="18" Height="18" VerticalAlignment="Center" Stroke="#75E6A0" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round" Data="M2,9 L7,14 L16,4"/>
+             </Grid>
+           </Button>
++          <Button x:Name="ProfilesButton" Classes="quiet" Content="Saved profiles  →" Tag="Profiles" Click="MenuClick" Foreground="#80E6A4" HorizontalAlignment="Stretch"/>
++        </StackPanel>
++      </Border>
++      <Border x:Name="ProfilesPanel" Classes="panel" IsVisible="False" HorizontalAlignment="Left" Width="390">
++        <StackPanel Spacing="12">
++          <Grid ColumnDefinitions="*,Auto">
++            <TextBlock FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="Typing profiles"/>
++            <Button Grid.Column="1" Classes="quiet" Click="Dismiss" Content="Done"/>
++          </Grid>
++          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Save your current pace, rhythm, corrections, sentence pauses and start delay."/>
++          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
++            <TextBox x:Name="ProfileNameField" PlaceholderText="New profile name" MaxLength="40" VerticalAlignment="Center" AutomationProperties.Name="New profile name" Text="{Binding ProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
++            <Button Grid.Column="1" x:Name="SaveProfileButton" Classes="primary positive" Content="Save" Click="SaveProfile"/>
++          </Grid>
++          <Border Height="1" Background="#363739" Margin="0,3"/>
++          <TextBlock Text="Saved on this device" FontWeight="SemiBold"/>
++          <ComboBox x:Name="SavedProfiles" HorizontalAlignment="Stretch" PlaceholderText="No saved profiles" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}" AutomationProperties.Name="Saved profiles"/>
++          <TextBlock Classes="muted" Text="{Binding ProfileSummary}" TextWrapping="Wrap"/>
++          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4" IsEnabled="{Binding HasProfile}">
++            <Button Classes="quiet" Content="{Binding DeleteLabel}" Foreground="#FF989C" Click="DeleteProfile"/>
++            <Button Grid.Column="2" Classes="quiet" Content="Update" ToolTip.Tip="Replace with current settings" Click="UpdateProfile"/>
++            <Button Grid.Column="3" Classes="primary" Content="Apply" Click="ApplyProfile"/>
++          </Grid>
++          <TextBlock Classes="muted" Text="{Binding ProfileMessage}" TextWrapping="Wrap" MinHeight="20"/>
+         </StackPanel>
+       </Border>
+       <Border x:Name="SpeedPanel" Classes="panel" IsVisible="False" HorizontalAlignment="Left" Margin="80,0,0,0">
+@@ -658,14 +692,29 @@
+             <ToggleSwitch Grid.Column="1" OffContent="" OnContent="" MinWidth="0" AutomationProperties.Name="Minimize to tray" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
+           </Grid>
+           <Grid ColumnDefinitions="*,Auto">
+-            <TextBlock VerticalAlignment="Center" Text="Remember my draft locally" FontSize="14"/>
+-            <ToggleSwitch Grid.Column="1" OffContent="" OnContent="" MinWidth="0" AutomationProperties.Name="Remember my draft locally" IsChecked="{Binding AutosaveDraft, Mode=TwoWay}"/>
++            <TextBlock VerticalAlignment="Center" Text="Remember draft and progress locally" FontSize="14"/>
++            <ToggleSwitch Grid.Column="1" OffContent="" OnContent="" MinWidth="0" AutomationProperties.Name="Remember draft and progress locally" IsChecked="{Binding AutosaveDraft, Mode=TwoWay}"/>
+           </Grid>
+           <Button Classes="quiet" Margin="-9,0,0,0" Foreground="#FF989C" Content="Delete saved draft" Command="{Binding ClearSavedDraftCommand}"/>
+           <TextBlock TextWrapping="Wrap" Classes="muted" Text="Switching windows or using your keyboard or mouse pauses typing. Resume in the original field."/>
++          <Button x:Name="DiagnosticsButton" Classes="quiet" Content="Run diagnostics  →" Foreground="#80E6A4" Click="MenuClick" Tag="Diagnostics"/>
+           <Button Classes="primary" Click="Dismiss" Content="Done" HorizontalAlignment="Stretch"/>
+         </StackPanel>
+       </Border>
++      <Border x:Name="DiagnosticsPanel" Classes="panel" IsVisible="False" HorizontalAlignment="Right">
++        <StackPanel Spacing="12">
++          <Grid ColumnDefinitions="*,Auto">
++            <TextBlock FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="Diagnostics"/>
++            <Button Grid.Column="1" Classes="quiet" Click="Dismiss" Content="Done"/>
++          </Grid>
++          <ScrollViewer MaxHeight="205" HorizontalScrollBarVisibility="Disabled">
++            <TextBlock Text="{Binding Diagnostics}" TextWrapping="Wrap"/>
++          </ScrollViewer>
++          <Button Classes="primary" Click="RunChecks" Content="Check again" HorizontalAlignment="Stretch"/>
++          <TextBlock Classes="muted" TextWrapping="Wrap" Text="Checks stay inside SilentTyper. To test delivery, load a sample, then start in a blank document. Undo import restores your draft."/>
++          <Button Classes="quiet" Click="UseTestDraft" Content="Load sample draft" IsEnabled="{Binding !HasRecovery}" Foreground="#80E6A4"/>
++        </StackPanel>
++      </Border>
+     </Grid>
+   </Grid>
+ </Window>
+diff --git a/3.1.4/Source/Mac/src/Shared-UI/packages.lock.json b/3.1.6/Source/Mac/src/Shared-UI/packages.lock.json
+index 7dfcc1c..73fbc8a 100644
+--- a/3.1.4/Source/Mac/src/Shared-UI/packages.lock.json
++++ b/3.1.6/Source/Mac/src/Shared-UI/packages.lock.json
+@@ -210,7 +210,7 @@
+       "silenttyper.platform.macos": {
+         "type": "Project",
+         "dependencies": {
+-          "SilentTyper.Core": "[3.1.4, )"
++          "SilentTyper.Core": "[3.1.6, )"
+         }
+       }
+     },
+diff --git a/3.1.4/Source/Mac/src/Windows-Only/WindowsInputInjector.cs b/3.1.6/Source/Mac/src/Windows-Only/WindowsInputInjector.cs
+index 0ce3f7f..2fe6f13 100644
+--- a/3.1.4/Source/Mac/src/Windows-Only/WindowsInputInjector.cs
++++ b/3.1.6/Source/Mac/src/Windows-Only/WindowsInputInjector.cs
+@@ -16,6 +16,12 @@ public sealed class WindowsInputInjector : IInputInjector, IDisposable
+         ReleaseTimer();
+     }
+ 
++    public static bool CheckEventCreation()
++    {
++        var events = BuildInputs(InputAction.Unicode("A"));
++        return events.Length is 2 or 4 && events.All(e => e.Union.Keyboard.ExtraInfo == NativeMethods.MessageExtraInfoMarker);
++    }
++
+     public InjectionResult PrepareForSession()
+     {
+         ObjectDisposedException.ThrowIf(_disposed, this);
+diff --git a/3.1.4/Source/Mac/tests/Glacier.Smoke/Program.cs b/3.1.6/Source/Mac/tests/Glacier.Smoke/Program.cs
+index 91bd02d..f206196 100644
+--- a/3.1.4/Source/Mac/tests/Glacier.Smoke/Program.cs
++++ b/3.1.6/Source/Mac/tests/Glacier.Smoke/Program.cs
+@@ -66,6 +66,41 @@ internal static class Program
+             return new DesktopServices(mock, mock, mock, mock, mock, mock);
+         });
+         Console.WriteLine(m.HotkeyStatus);
++        // Simulate an interrupted session by reopening a copy of only its persisted files.
++        m.AutosaveDraft = true;
++        m.SourceText = "Hello 👋🏽. Another sentence. Finish here.";
++        m.SelectedPreset = "Constant";
++        m.ExactIntervalMs = 100;
++        m.UseExactInterval = true;
++        m.StartOrResume();
++        Pump();
++        Pump();
++        var saved = Directory.CreateTempSubdirectory("RecoverySmoke-").FullName;
++        foreach (var file in new[] { "settings.json", "draft.txt", "recovery.json" })
++            File.Copy(Path.Combine(data, file), Path.Combine(saved, file));
++        m.Stop();
++        using (var recovered = new MainWindowViewModel(new SettingsService(saved),
++            _ => new DesktopServices(mock, mock, mock, mock, mock, mock)))
++        {
++            if (!recovered.HasRecovery || recovered.HasLiveSession) throw new Exception("Recovery prompt missing");
++            var window = new MainWindow { DataContext = recovered, ShowActivated = false, ShowInTaskbar = false };
++            window.Show();
++            Pump();
++            using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
++            bitmap.Render(window);
++#pragma warning disable CS0618
++            bitmap.Save(Path.Combine(data, "Recovery.png"));
++            var recover = window.FindControl<Button>("RecoverButton")!;
++            if (!recover.IsEffectivelyVisible) throw new Exception("Recovery button hidden");
++            recover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
++            if (recovered.HasRecovery || recovered.SourceText == m.SourceText ||
++                !m.SourceText.EndsWith(recovered.SourceText, StringComparison.Ordinal)) throw new Exception("Bad recovery");
++            window.Close();
++        }
++        Directory.Delete(saved, true);
++        m.AutosaveDraft = false;
++        m.SelectedPreset = "Natural";
++        m.ResetCommand.Execute(null);
+         var draft = string.Concat(Enumerable.Repeat("A calm morning in the harbor. ", 10000));
+         for (var i = 0; i < 3; i++)
+         {
+@@ -138,12 +173,22 @@ internal static class Program
+         m.SourceText = original;
+         Layout();
+         if (paste.IsEffectivelyVisible) throw new Exception("Paste cue overlaps editor.");
+-        foreach(var id in new[]{"Settings","Options","Launch","Preview","Tune","Speed","Style"})
++        foreach(var id in new[]{"Settings","Options","Diagnostics","Launch","Preview","Tune","Speed","Style","Profiles"})
+         {
+             var button=w.FindControl<Button>(id+"Button")!;
+             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+             if (id == "Speed") m.WordsPerMinute = 189;
+             Pump();
++            if (id == "Profiles")
++            {
++                w.FindControl<TextBox>("ProfileNameField")!.SetCurrentValue(TextBox.TextProperty, "Evening notes");
++                w.FindControl<Button>("SaveProfileButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
++                Layout();
++                if (w.FindControl<ComboBox>("SavedProfiles")!.SelectedItem is not TypingProfile { Name: "Evening notes" })
++                    throw new Exception("Saved profile selection failed");
++            }
++            if (id == "Diagnostics" && !m.Diagnostics.Contains("Keyboard event creation passed"))
++                throw new Exception(m.Diagnostics);
+             Render(id);
+             void Step(string name)
+             {
+diff --git a/3.1.4/Source/Mac/tests/SilentTyper.Platform.Windows.Tests/MainWindowWorkflowTests.cs b/3.1.6/Source/Mac/tests/SilentTyper.Platform.Windows.Tests/MainWindowWorkflowTests.cs
+index b291c95..93150ef 100644
+--- a/3.1.4/Source/Mac/tests/SilentTyper.Platform.Windows.Tests/MainWindowWorkflowTests.cs
++++ b/3.1.6/Source/Mac/tests/SilentTyper.Platform.Windows.Tests/MainWindowWorkflowTests.cs
+@@ -361,6 +361,160 @@ public sealed class MainWindowWorkflowTests
+         finally { directory.Delete(true); }
+     }
+ 
++    [TestMethod]
++    public void ClearingProgressWinsOverQueuedWrites()
++    {
++        var directory = Directory.CreateTempSubdirectory();
++        try
++        {
++            var settings = new SettingsService(directory.FullName);
++            for (var i = 1; i < 100; i++)
++                settings.SaveProgress(new RecoveryPoint("draft", i), immediately: false);
++            settings.SaveProgress(new RecoveryPoint("draft", 100), immediately: true);
++            Assert.AreEqual(100, settings.ReadLocal<RecoveryPoint>("recovery.json")!.Completed);
++            settings.SaveProgress(new RecoveryPoint("draft", 101), immediately: false);
++            settings.SaveProgress(null, immediately: true);
++            Assert.IsNull(settings.ReadLocal<RecoveryPoint>("recovery.json"));
++        }
++        finally { directory.Delete(true); }
++    }
++
++    private static MainWindowViewModel Workspace(SettingsService settings) => new(settings,
++        _ => new DesktopServices(new FakeInjector(), new FakeTargets(), new FakeGuard(), new FakeMonitor(),
++            new FakeCues(), new FakeHotkeys()), new ManualClock());
++
++    [TestMethod]
++    public void ProfilesSurviveRestartWithoutSavingDraftOrShortcuts()
++    {
++        var directory = Directory.CreateTempSubdirectory();
++        try
++        {
++            var settings = new SettingsService(directory.FullName);
++            using (var model = Workspace(settings))
++            {
++                model.SourceText = "Private draft";
++                model.ProfileName = " ";
++                model.SaveProfile(false);
++                Assert.AreEqual(0, model.Profiles.Count);
++                model.WordsPerMinute = 137;
++                model.UseExactInterval = true;
++                model.ExactIntervalMs = 501;
++                model.SentencePauseMs = 345;
++                model.SentencePauseChance = 73;
++                model.WpmVariabilityPercent = 38;
++                model.CorrectionPercent = 14;
++                model.CustomDelayText = "250 ms";
++                model.ProfileName = "  Research  ";
++                model.SaveProfile(false);
++                model.ProfileName = "research";
++                model.SaveProfile(false);
++                Assert.AreEqual(1, model.Profiles.Count);
++                model.SelectedPreset = "Constant";
++                model.SelectedDelay = 10;
++                model.ProfileName = "Even";
++                model.SaveProfile(false);
++                model.WordsPerMinute = 122;
++                model.SaveProfile(true);
++            }
++            var json = File.ReadAllText(Path.Combine(directory.FullName, "profiles.json"));
++            Assert.IsFalse(json.Contains("Private draft") || json.Contains("Hotkey"));
++            using (var model = Workspace(settings))
++            {
++                Assert.AreEqual(2, model.Profiles.Count);
++                model.SourceText = "New draft";
++                model.SelectedProfile = model.Profiles[0];
++                model.ApplyProfile();
++                Assert.AreEqual("Research", model.SelectedProfile.Name);
++                Assert.AreEqual(137, model.WordsPerMinute);
++                Assert.IsTrue(model.UseExactInterval);
++                Assert.AreEqual(501, model.ExactIntervalMs);
++                Assert.AreEqual(345, model.SentencePauseMs);
++                Assert.AreEqual(73, model.SentencePauseChance);
++                Assert.AreEqual(38, model.WpmVariabilityPercent);
++                Assert.AreEqual(14, model.CorrectionPercent);
++                Assert.AreEqual(0.25m, model.StartDelaySeconds);
++                Assert.AreEqual("New draft", model.SourceText);
++                model.DeleteProfile();
++                Assert.AreEqual(2, model.Profiles.Count);
++                model.DeleteProfile();
++                model.ApplyProfile();
++                Assert.IsFalse(model.UseExactInterval);
++                Assert.AreEqual(122, model.WordsPerMinute);
++                Assert.AreEqual(10m, model.StartDelaySeconds);
++            }
++            using var reopened = Workspace(settings);
++            Assert.AreEqual(1, reopened.Profiles.Count);
++            Assert.AreEqual("Even", reopened.Profiles[0].Name);
++        }
++        finally { directory.Delete(true); }
++    }
++
++    [TestMethod]
++    public void RecoveryChecksDraftIdentityAndPreservesGraphemesAndUndo()
++    {
++        var directory = Directory.CreateTempSubdirectory();
++        try
++        {
++            var settings = new SettingsService(directory.FullName);
++            settings.Save(new AppSettings { AutosaveDraft = true });
++            const string draft = "A👋🏽\r\ne\u0301nd";
++            settings.SaveDraft(draft);
++            var point = new RecoveryPoint(RecoveryPoint.Identify(draft), 3);
++            settings.WriteLocal("recovery.json", point);
++            using (var model = Workspace(settings))
++            {
++                Assert.IsTrue(model.HasRecovery);
++                model.StartOrResume();
++                model.PrimaryCommand.Execute(null);
++                Assert.IsFalse(model.HasLiveSession);
++                model.RecoverRemaining();
++                Assert.AreEqual("e\u0301nd", model.SourceText);
++                Assert.IsFalse(model.HasRecovery);
++                model.UndoDraftCommand.Execute(null);
++                Assert.AreEqual(draft, model.SourceText);
++            }
++            settings.WriteLocal("recovery.json", point);
++            settings.SaveDraft("Different text");
++            using var restored = Workspace(settings);
++            Assert.IsFalse(restored.HasRecovery);
++            Assert.IsNull(settings.ReadLocal<RecoveryPoint>("recovery.json"));
++        }
++        finally { directory.Delete(true); }
++    }
++
++    [TestMethod]
++    public void PausingSavesProgressOnlyWhenEnabledAndStopClearsIt()
++    {
++        var directory = Directory.CreateTempSubdirectory();
++        try
++        {
++            var settings = new SettingsService(directory.FullName);
++            using var model = Workspace(settings);
++            model.SourceText = "Capital letters. More words.";
++            model.SelectedPreset = "Constant";
++            model.UseExactInterval = true;
++            model.ExactIntervalMs = 35;
++            foreach (var enabled in new[] { false, true })
++            {
++                model.AutosaveDraft = enabled;
++                model.StartOrResume();
++                var watch = System.Diagnostics.Stopwatch.StartNew();
++                while (model.ProgressPercent == 0 && watch.ElapsedMilliseconds < 1500)
++                {
++                    Thread.Sleep(5);
++                    Dispatcher.UIThread.RunJobs();
++                }
++                model.PauseCommand.Execute(null);
++                Assert.AreEqual("Paused", model.StateLabel);
++                var point = settings.ReadLocal<RecoveryPoint>("recovery.json");
++                Assert.AreEqual(enabled, point is { Completed: > 0 });
++                model.Stop();
++                Assert.IsNull(settings.ReadLocal<RecoveryPoint>("recovery.json"));
++            }
++        }
++        finally { directory.Delete(true); }
++    }
++
+     private sealed class ManualClock : TimeProvider
+     {
+         private long _timestamp;

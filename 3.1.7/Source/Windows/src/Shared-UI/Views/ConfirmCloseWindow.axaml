@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SilentTyper.App.Views.ConfirmCloseWindow"
+        Title="Stop and quit?"
+        Width="420" Height="210"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto">
+    <TextBlock Text="Stop typing and quit?" FontSize="18" FontWeight="SemiBold" />
+    <TextBlock Grid.Row="1"
+               Text="Quitting stops all future input. Text already sent to the target will remain there."
+               TextWrapping="Wrap" VerticalAlignment="Center" />
+    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+      <Button Content="Keep running" Click="CancelClick" />
+      <Button Grid.Column="1" Content="Stop and quit" Classes="primary danger" Click="ConfirmClick" />
+    </Grid>
+  </Grid>
+</Window>
