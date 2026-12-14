@@ -3,4 +3,4 @@
 *.command text eol=lf
 *.icns binary
 # Line-ending conversion invalidates signed bundle resources.
-**/SilentTyper.app/** -text
+**/SilentTyper.app/** binary
