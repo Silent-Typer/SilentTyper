@@ -3,7 +3,7 @@
 #
 # On the Mac: double-click this file in Finder (or run:  bash Build-Mac.command)
 # Result:     SilentTyper.app packaged for Finder
-#             + Finished-Apps/Mac/SilentTyper-Mac-<version>.zip to share
+#             + <version>/Downloads/SilentTyper-<version>-osx-arm64.zip
 #
 # Why it signs with a fixed local identity: macOS remembers the Accessibility
 # permission by the app's signature. Older builds used a throwaway ("ad-hoc")
@@ -12,15 +12,18 @@
 # permission working across rebuilds.
 set -euo pipefail
 
-version="${1:-3.1.2}"
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(dirname "$here")"
+release="$(dirname "$(dirname "$here")")"
+version="${1:-$(basename "$release")}"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a version like 3.1.2" >&2; exit 2; }
+root="$(dirname "$release")"
+release="$root/$version"
 cd "$here"
-out_dir="$root/Finished-Apps/Mac"
+out_dir="$release/Mac"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 app="$work/SilentTyper.app"
-zip_path="$out_dir/SilentTyper-Mac-$version.zip"
+zip_path="$release/Downloads/SilentTyper-$version-osx-arm64.zip"
 identity="SilentTyper Local Signing"
 bundle_id="com.silenttyper.app"
 
@@ -51,7 +54,7 @@ say "2/4  Building the app..."
   --framework net10.0 --runtime osx-arm64 --self-contained true \
   --output "$work/publish" -p:PublishSingleFile=true -p:Version="$version" -p:DebugType=none -p:DebugSymbols=false
 
-mkdir -p "$out_dir"
+mkdir -p "$out_dir" "$release/Downloads"
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R "$work/publish/." "$app/Contents/MacOS/"
@@ -102,10 +105,18 @@ codesign --verify --strict --deep "$app"
 
 ## Package ----------------------------------------------------
 say "4/4  Packaging the Apple Silicon app..."
-cp "$here/docs/HOW-TO-USE.txt" "$out_dir/HOW-TO-USE.txt"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$work/release.zip"
 # Exercise the actual archive via Launch Services before shipping it.
 bash "$here/tests/Check-Mac-Launch.command" "$work/release.zip"
+# Replace the bundle as a unit so old libraries cannot survive a rebuild.
+if [[ -e "$out_dir/SilentTyper.app" ]]; then
+  mv "$out_dir/SilentTyper.app" "$work/previous.app"
+fi
+if ! mv "$app" "$out_dir/SilentTyper.app"; then
+  if [[ -d "$work/previous.app" ]]; then mv "$work/previous.app" "$out_dir/SilentTyper.app"; fi
+  exit 1
+fi
+sed "1s/^SilentTyper [0-9.]* /SilentTyper $version /;s/the [0-9.]* Mac ZIP/the $version Mac ZIP/" "$here/docs/HOW-TO-USE.txt" > "$out_dir/HOW-TO-USE.txt"
 mv "$work/release.zip" "$zip_path"
 say "Done!"
 echo "  Package: $zip_path"
