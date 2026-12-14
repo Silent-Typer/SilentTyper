@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <AssemblyName>SilentTyper.Platform.Windows</AssemblyName>
+    <RootNamespace>SilentTyper.Platform.Windows</RootNamespace>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shared-Engine\SilentTyper.Core.csproj" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SilentTyper.Platform.Windows.Tests" />
+  </ItemGroup>
+</Project>

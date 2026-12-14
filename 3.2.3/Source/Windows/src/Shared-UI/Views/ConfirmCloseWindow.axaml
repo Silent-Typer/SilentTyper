@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome" x:Class="SilentTyper.App.Views.ConfirmCloseWindow"
+        Title="Stop and quit?" Width="420" Height="222" CanResize="False" ShowInTaskbar="False"
+        CanMinimize="False" ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="34"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="34,*">
+    <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar"/>
+    <StackPanel Grid.Row="1" Margin="26,10,26,20" Spacing="12">
+      <TextBlock Text="Stop typing and quit?" FontSize="21" FontWeight="SemiBold" LetterSpacing="-0.5"/>
+      <TextBlock Text="Typing will stop immediately. Text already sent to the destination will stay there."
+                 TextWrapping="Wrap" FontSize="14" LineHeight="21" Foreground="{DynamicResource MutedBrush}"/>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,10,0,0">
+        <Button Grid.Column="1" Content="Keep running" Height="38" FontSize="13" IsCancel="True" Click="CancelClick"/>
+        <Button Grid.Column="2" Content="Stop and quit" MinHeight="38" Classes="primary danger" Click="ConfirmClick"/>
+      </Grid>
+    </StackPanel>
+  </Grid>
+</Window>

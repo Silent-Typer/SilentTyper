@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SilentTyper.Platform.MacOS</AssemblyName>
+    <RootNamespace>SilentTyper.Platform.MacOS</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Shared-Engine\SilentTyper.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SilentTyper.Platform.MacOS.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <None Include="$(IntermediateOutputPath)libSessionPanel.dylib" Link="libSessionPanel.dylib"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="BuildSessionPanel" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('OSX'))"
+          Inputs="SessionPanel.m" Outputs="$(IntermediateOutputPath)libSessionPanel.dylib">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="xcrun clang -arch arm64 -mmacosx-version-min=14.0 -dynamiclib -fobjc-arc -framework AppKit -framework UserNotifications -install_name @rpath/libSessionPanel.dylib SessionPanel.m -o &quot;$(IntermediateOutputPath)libSessionPanel.dylib&quot;" />
+  </Target>
+</Project>
