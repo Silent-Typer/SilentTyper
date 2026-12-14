@@ -1,19 +1,29 @@
 # SilentTyper
 
-**Current release [3.1.9](3.1.9/)**
+SilentTyper types a plain-text draft into the field you focus. You can preview the entire session locally before sending any keys.
 
-[Download for Apple Silicon](3.1.9/Downloads/SilentTyper-3.1.9-osx-arm64.zip) · [Download for Windows x64](3.1.9/Downloads/SilentTyper-3.1.9-win-x64.zip)
+**[Download 3.2.1 for Apple Silicon](3.2.1/Downloads/SilentTyper-3.2.1-osx-arm64.zip)** · [Windows x64 3.1.11](3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip) · [Source](3.2.1/Source/) · [Verification and limitations](3.2.1/Verification.md)
 
-- [Mac app](3.1.9/Mac/) for Apple Silicon, macOS 14 or later
-- [Windows app](3.1.9/Windows/) for Windows x64
-- [Downloadable ZIPs](3.1.9/Downloads/)
-- [Source code](3.1.9/Source/)
+## Install on macOS 14 or later
 
-For setup instructions, see the [release guide](3.1.9/README.txt).
+1. Quit older copies. Unzip the Mac download and move SilentTyper.app to Applications.
+2. This development build is ad-hoc signed and unnotarized. Gatekeeper may block it. Verify its origin before opening it.
+3. Try a sample and Preview. To type outside the app, enable the installed copy in System Settings → Privacy & Security → Accessibility.
+4. Check Settings → Shortcuts for your global Stop key. Click Start and focus a blank practice document before the countdown ends. Compare recorded progress with the actual document before resuming.
+
+[Usage guide](3.2.1/Mac/HOW-TO-USE.txt) · [Changelog](3.2.1/CHANGELOG.md) · [Build instructions](3.2.1/README.txt)
+
+## Updates
+
+SilentTyper 3.2.1 and later check the public [GitHub README](https://github.com/Silent-Typer/SilentTyper) at launch and when typing ends. Choose Settings → About to check manually or turn automatic checks off. A newer version displays an Update button. Download the ZIP in your browser, quit the old copy and replace it with the extracted app.
+
+[Publishing instructions](3.2.1/UPDATES.md)
 
 ## Previous releases
 
-[3.1.8](3.1.8/Downloads/) includes both platforms. Earlier builds are available for [Mac 3.1.6](3.1.6/Downloads/) and [Windows 3.1.7](3.1.7/Downloads/). Both platforms are also available in [3.1.2](3.1.2/Downloads/) and [3.1.1](3.1.1/Downloads/).
+[3.2.0](3.2.0/) is the previous Apple Silicon build.
+
+[3.1.9](3.1.9/) includes both platform packages. [3.1.8](3.1.8/Downloads/) includes both platforms. Earlier builds are available for [Mac 3.1.6](3.1.6/Downloads/) and [Windows 3.1.7](3.1.7/Downloads/). Both platforms are also available in [3.1.2](3.1.2/Downloads/) and [3.1.1](3.1.1/Downloads/).
 
 ## Preparing a new version
 
