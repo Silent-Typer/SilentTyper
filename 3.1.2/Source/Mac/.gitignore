@@ -1,8 +1,0 @@
-.dotnet/
-.cli-home/
-**/bin/
-**/obj/
-artifacts/publish/
-artifacts/release/
-*.user
-*.suo

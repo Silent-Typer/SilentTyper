@@ -1,0 +1,117 @@
+name: Build and prepare a release
+
+'on':
+  push:
+    branches:
+      - prepare-release-layout
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Exact existing vX.Y.Z tag to use when preparing a draft
+        type: string
+        required: false
+      prepare_draft:
+        description: Prepare an unpublished GitHub Release draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: osx-arm64
+          - os: windows-2025
+            platform: win-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: app/global.json
+      - name: Check version consistency
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PREPARE_DRAFT: ${{ inputs.prepare_draft }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fq "<Version>$version</Version>" app/src/Shared-UI/SilentTyper.App.csproj
+          grep -Fq "Source version: $version." README.md
+          if [[ "$PREPARE_DRAFT" == true ]]; then
+            test "$RELEASE_TAG" = "v$version"
+            test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG"
+          fi
+      - name: Build and check Mac package
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          SILENTTYPER_SIGN_IDENTITY: '-'
+        run: bash app/Build-Mac.command
+      - name: Build and check Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./app/Build-Windows.ps1
+          $version = (Get-Content -Raw VERSION).Trim()
+          & ./app/tests/Check-Windows-Launch.ps1 "artifacts/$version/Downloads/SilentTyper-$version-win-x64.zip"
+      - name: Stage stable asset name
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          mkdir -p dist
+          cp -- "artifacts/$version/Downloads/SilentTyper-$version-$PLATFORM.zip" "dist/SilentTyper-$PLATFORM.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SilentTyper-${{ matrix.platform }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_draft
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release-draft
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SilentTyper-*
+          path: dist
+          merge-multiple: true
+      - name: Verify package list and compute checksums
+        shell: bash
+        run: |
+          cd dist
+          test -s SilentTyper-osx-arm64.zip
+          test -s SilentTyper-win-x64.zip
+          sha256sum SilentTyper-osx-arm64.zip SilentTyper-win-x64.zip > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Create unpublished draft without replacing an old release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          test "$TAG" = "v$version"
+          test "$GITHUB_REF" = "refs/tags/$TAG"
+          gh release create "$TAG" \
+            dist/SilentTyper-osx-arm64.zip dist/SilentTyper-win-x64.zip dist/SHA256SUMS.txt \
+            --draft --verify-tag --generate-notes --title "Silent Typer $TAG" \
+            --notes "macOS: Apple Silicon only, ad-hoc signed and not notarized. Windows: x64 only, unsigned."

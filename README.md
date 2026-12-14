@@ -1,34 +1,22 @@
-# SilentTyper
+# Silent Typer
 
-SilentTyper types a plain-text draft into the field you focus. You can preview the entire session locally before sending any keys.
+Silent Typer types a plain-text draft into the field you focus. Preview the session locally before sending any keystrokes.
 
-**[Download 3.2.2 for Apple Silicon](3.2.2/Downloads/SilentTyper-3.2.2-osx-arm64.zip)** · [Windows x64 3.1.11](3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip) · [Source](3.2.2/Source/) · [Verification and limitations](3.2.2/Verification.md)
+**Source version: 3.2.2.** Download links below activate once a verified stable release is published. A missing download is not a supported build.
 
-## Install on macOS 14 or later
+[**Download for macOS**](https://github.com/Silent-Typer/SilentTyper/releases/latest/download/SilentTyper-osx-arm64.zip) · [**Download for Windows**](https://github.com/Silent-Typer/SilentTyper/releases/latest/download/SilentTyper-win-x64.zip) · [Previous versions](https://github.com/Silent-Typer/SilentTyper/releases) · [View source](app/src/)
 
-1. Quit older copies. Unzip the Mac download and move SilentTyper.app to Applications.
-2. This development build is ad-hoc signed and unnotarized. Gatekeeper may block it. Verify its origin before opening it.
-3. Try a sample and Preview. To type outside the app, enable the installed copy in System Settings → Privacy & Security → Accessibility.
-4. Check Settings → Shortcuts for your global Stop key. Click Start and focus a blank practice document before the countdown ends. Compare recorded progress with the actual document before resuming.
+- Preview the typing timeline, adjust the speed and pauses, and configure a global stop shortcut.
+- Pause, resume, and recover a local session. Update checks do not send your draft and never install an update on their own.
 
-[Usage guide](3.2.2/Mac/HOW-TO-USE.txt) · [Changelog](3.2.2/CHANGELOG.md) · [Build instructions](3.2.2/README.txt)
+## Install
 
-## Updates
+- **macOS 14+, Apple Silicon:** Extract the ZIP and move SilentTyper.app to Applications. Enable it in System Settings → Privacy & Security → Accessibility only if you want it to type into other apps. Builds without a Developer ID signature and notarization may be blocked by Gatekeeper.
+- **Windows 10 (2004+) or Windows 11, x64:** Extract the whole ZIP and run SilentTyper.exe. A self-contained build doesn’t need a separate .NET installation. Run it without elevation; Windows may block keystrokes into elevated apps.
+- **Intel Mac and Windows ARM64:** No verified packages. Follow the release notes for signing status and compare SHA-256 checksums before installing.
 
-SilentTyper 3.2.1 and later check the public [GitHub README](https://github.com/Silent-Typer/SilentTyper) at launch and when typing ends. Choose Settings → About to check manually or turn automatic checks off. Starting with 3.2.2, choose **Not now** or **Download** when a newer version appears. Each download requires your approval. To install it, quit the old copy and replace it with the extracted app.
+## Development
 
-[Publishing instructions](3.2.2/UPDATES.md)
+Install the .NET SDK pinned in `app/global.json`; macOS also needs Xcode Command Line Tools. From this repository, run `bash app/Build-Mac.command` on Apple Silicon or `pwsh -File app/Build-Windows.ps1` on Windows. See the [build and release guide](docs/releasing.md), [changelog](CHANGELOG.md), and [security and privacy notes](SECURITY.md).
 
-## Previous releases
-
-Previous Apple Silicon builds include [3.2.1](3.2.1/) and [3.2.0](3.2.0/).
-
-[3.1.9](3.1.9/) includes both platform packages. [3.1.8](3.1.8/Downloads/) includes both platforms. Earlier builds are available for [Mac 3.1.6](3.1.6/Downloads/) and [Windows 3.1.7](3.1.7/Downloads/). Both platforms are also available in [3.1.2](3.1.2/Downloads/) and [3.1.1](3.1.1/Downloads/).
-
-## Preparing a new version
-
-Create the next numbered folder and copy the Source folder into it before
-making changes. Run each platform's build script from the new source tree.
-The scripts use the enclosing version number and place the apps in Mac and
-Windows and the ZIPs in Downloads. Update the current release links above
-when the new version is ready.
+**License:** No project-wide license was found in the current source. No new license has been selected. Third-party license notices, including Geist’s SIL Open Font License, remain in the source and packages.
