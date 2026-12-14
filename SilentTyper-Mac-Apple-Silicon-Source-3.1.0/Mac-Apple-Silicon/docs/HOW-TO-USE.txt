@@ -1,10 +1,9 @@
-SilentTyper 3.1.1 | Glacier for Windows 10/11 x64 and Apple Silicon
+SilentTyper 3.1.2 | Glacier for Windows 10/11 x64 and Apple Silicon
 
 Close any earlier copy of SilentTyper, including the tray icon. On Windows, run SilentTyper.exe
 from the extracted folder. Keep the DLLs alongside it. No installation is needed.
 
-On Apple Silicon, run Sign locally.command once beside the extracted app,
-then move SilentTyper.app to Applications. For a source build use Build-Mac.command. Grant Accessibility access in System Settings when prompted.
+On Apple Silicon, extract the 3.1.2 Mac ZIP and move SilentTyper.app to Applications. For a source build use Build-Mac.command. Grant Accessibility access in System Settings when prompted.
 Use Command+V to paste and Command+O to open a file.
 
 Paste a draft or open a plain text or Markdown file. Choose a style, then set

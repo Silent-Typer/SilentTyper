@@ -12,7 +12,7 @@
 # permission working across rebuilds.
 set -euo pipefail
 
-version="${1:-3.1.1}"
+version="${1:-3.1.2}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
 cd "$here"
@@ -49,7 +49,7 @@ say "1/4  Running tests..."
 say "2/4  Building the app..."
 "$dotnet_cmd" publish "$here/src/Shared-UI/SilentTyper.App.csproj" -c Release \
   --framework net10.0 --runtime osx-arm64 --self-contained true \
-  --output "$work/publish" -p:Version="$version" -p:DebugType=none -p:DebugSymbols=false
+  --output "$work/publish" -p:PublishSingleFile=true -p:Version="$version" -p:DebugType=none -p:DebugSymbols=false
 
 mkdir -p "$out_dir"
 
@@ -98,12 +98,14 @@ if ! codesign --force --deep --timestamp=none --identifier "$bundle_id" --sign "
   codesign --force --deep --identifier "$bundle_id" --sign - "$app"
   signed_with="ad-hoc"
 fi
-codesign --verify --deep "$app"
+codesign --verify --strict --deep "$app"
 
 ## Package ----------------------------------------------------
 say "4/4  Packaging the Apple Silicon app..."
 cp "$here/docs/HOW-TO-USE.txt" "$out_dir/HOW-TO-USE.txt"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$work/release.zip"
+# Exercise the actual archive via Launch Services before shipping it.
+bash "$here/tests/Check-Mac-Launch.command" "$work/release.zip"
 mv "$work/release.zip" "$zip_path"
 say "Done!"
 echo "  Package: $zip_path"
