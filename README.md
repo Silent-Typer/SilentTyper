@@ -1,17 +1,19 @@
 # SilentTyper
 
-**Current release [3.1.2](3.1.2/)**
+**Current release [3.1.8](3.1.8/)**
 
-- [Mac app](3.1.2/Mac/) for Apple Silicon, macOS 14 or later
-- [Windows app](3.1.2/Windows/) for Windows x64
-- [Downloadable ZIPs](3.1.2/Downloads/)
-- [Source code](3.1.2/Source/)
+[Download for Apple Silicon](3.1.8/Downloads/SilentTyper-3.1.8-osx-arm64.zip) · [Download for Windows x64](3.1.8/Downloads/SilentTyper-3.1.8-win-x64.zip)
 
-For setup instructions, see the [release guide](3.1.2/README.txt).
+- [Mac app](3.1.8/Mac/) for Apple Silicon, macOS 14 or later
+- [Windows app](3.1.8/Windows/) for Windows x64
+- [Downloadable ZIPs](3.1.8/Downloads/)
+- [Source code](3.1.8/Source/)
+
+For setup instructions, see the [release guide](3.1.8/README.txt).
 
 ## Previous releases
 
-[3.1.1](3.1.1/Downloads/) contains the older Mac and Windows ZIPs.
+Earlier builds are available for [Mac 3.1.6](3.1.6/Downloads/) and [Windows 3.1.7](3.1.7/Downloads/). Both platforms are also available in [3.1.2](3.1.2/Downloads/) and [3.1.1](3.1.1/Downloads/).
 
 ## Preparing a new version
 
