@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/verified-updates-and-ci]
+    branches: [main, 'feature/**', 'fix/**', 'experiment/**']
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -46,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, platform: osx-arm64}
+          - {runner: macos-latest, platform: osx-arm64}
           - {runner: windows-2025, platform: win-x64}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -69,8 +69,10 @@ jobs:
         env:
           SILENTTYPER_SIGN_IDENTITY: '-'
         run: |
+          caffeinate -du -t 300 &
           bash Build-Mac.command
           python3 tools/verify_mac_zip.py artifacts/*/Downloads/*.zip
+          caffeinate -du -t 90 &
           dotnet run --project tests/Glacier.Smoke -c Release
       - if: runner.os == 'Windows'
         run: ./Build-Windows.ps1

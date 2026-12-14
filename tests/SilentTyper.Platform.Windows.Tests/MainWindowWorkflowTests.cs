@@ -998,6 +998,36 @@ public sealed class MainWindowWorkflowTests
         finally { dir.Delete(true); }
     }
 
+    [TestMethod]
+    public async Task DeclineNeverStagesAndFailedInstallNeedsFreshConsent()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var model = Workspace(new SettingsService(dir.FullName));
+            model.StartUpdateChecks(new HttpClient(new FeedHandler()));
+            model.SourceText = "Keep my text";
+            int attempts = 0;
+            bool locked = false;
+            Task Fail(PublishedBuild build, CancellationToken token)
+            {
+                attempts++;
+                locked = model.Installing && !model.IsEditable && !model.CanCheckUpdates && !model.HasUpdate;
+                return Task.FromException(new InvalidDataException());
+            }
+            Assert.IsFalse(await model.ApplyUpdateAsync(false, Fail));
+            Assert.AreEqual(0, attempts);
+            await model.CheckUpdatesAsync();
+            Assert.IsFalse(await model.ApplyUpdateAsync(true, Fail));
+            Assert.IsTrue(locked);
+            Assert.IsTrue(model.IsEditable && model.CanCheckUpdates);
+            Assert.AreEqual("Keep my text", model.SourceText);
+            Assert.IsFalse(await model.ApplyUpdateAsync(true, Fail));
+            Assert.AreEqual(1, attempts);
+        }
+        finally { dir.Delete(true); }
+    }
+
     private sealed class ManualClock : TimeProvider
     {
         private long _timestamp;
