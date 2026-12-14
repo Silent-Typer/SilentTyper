@@ -75,7 +75,10 @@ jobs:
           caffeinate -du -t 90 &
           dotnet run --project tests/Glacier.Smoke -c Release
       - if: runner.os == 'Windows'
-        run: ./Build-Windows.ps1
+        run: |
+          ./Build-Windows.ps1
+          $archive = Get-Item artifacts/*/Downloads/*-win-x64.zip
+          ./tests/Check-Windows-Launch.ps1 -Archive $archive.FullName
       - name: Stage real package using a simulated older client
         shell: bash
         run: |
