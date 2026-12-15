@@ -181,6 +181,24 @@ public sealed partial class MainWindow
         catch (Exception) { Model.ReportFileError("Could not export profile."); }
     }
 
+    private async void RestartForAccess(object? sender, RoutedEventArgs args)
+    {
+#if MACOS
+        if (!Model.IsEditable || Model.HasLiveSession || !Model.OfferRestart) return;
+        var dialog = new ConfirmCloseWindow { Title = "Restart SilentTyper", RequestedThemeVariant = RequestedThemeVariant };
+        dialog.Question.Text = "Restart SilentTyper?";
+        dialog.Detail.Text = "Restarting may refresh keyboard access. Save unsaved or private text first. If the app doesn’t reopen, open it from Applications.";
+        dialog.Confirm.Content = "Restart";
+        dialog.Cancel.Content = "Cancel";
+        if (!await dialog.ShowDialog<bool>(this) || !Model.IsEditable || Model.HasLiveSession ||
+            Model.RefreshPermissions() || !Model.OfferRestart) return;
+        if (SilentTyper.Platform.MacOS.MacOSPermissionService.ScheduleRestart()) Close();
+        else Model.ReportFileError("Please quit and reopen SilentTyper from Applications.");
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
     private void ShowUpdates(object? sender, RoutedEventArgs e) => OpenSettings(5);
 
     private void DeclineUpdate(object? sender, RoutedEventArgs e) => Model.AnswerUpdate(false);

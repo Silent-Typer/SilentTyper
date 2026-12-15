@@ -109,22 +109,30 @@ public sealed partial class MainWindowViewModel
     private bool _needsPermission;
 
     public RelayCommand GrantPermissionCommand { get; private set; } = null!;
-    public RelayCommand ResetPermissionCommand { get; private set; } = null!;
+    public RelayCommand RevealAppCommand { get; private set; } = null!;
     public bool NeedsPermission
     {
         get => _needsPermission;
         private set
         {
             if (!SetProperty(ref _needsPermission, value)) return;
-            OnPropertyChanged(nameof(PermissionSummary));
             RefreshWorkflowCommands();
         }
     }
 
     public bool IsMac => OperatingSystem.IsMacOS();
-    public string PermissionSummary => NeedsPermission
-        ? "Accessibility is not granted yet."
-        : "Accessibility is granted. Reset only if typing stops working after an update.";
+    public RelayCommand CheckPermissionCommand { get; private set; } = null!;
+#if MACOS
+    public string LocationWarning => $"Running outside {MacAccess.InstallPath}. Quit and open the installed copy before granting access.";
+    public bool OfferRestart => !UnexpectedLocation && _lastAccess == MacAccess.Access.PostingDenied;
+    public bool UnexpectedLocation => MacAccess.RunningBundle != MacAccess.InstallPath;
+    public string RunningCopy => MacAccess.RunningBundle ?? Environment.ProcessPath ?? "Unknown location";
+#else
+    public string LocationWarning => "";
+    public bool OfferRestart => false;
+    public bool UnexpectedLocation => false;
+    public string RunningCopy => "";
+#endif
 
     public string PermissionDetail { get; private set; } = "Enable SilentTyper under Privacy & Security > Accessibility.";
 
@@ -140,18 +148,11 @@ public sealed partial class MainWindowViewModel
             if (_lastAccess != access)
             {
                 _lastAccess = access;
-                const string bundle = "SilentTyper.app";
-                DiagnosticLog.Write($"Running copy={bundle} access={access}");
-                PermissionDetail = access switch
-                {
-                    MacAccess.Access.PostingDenied =>
-                        "Accessibility is on but macOS blocks keyboard events. Click Open Accessibility, then quit and reopen this copy.",
-                    MacAccess.Access.CheckFailed =>
-                        "Cannot verify macOS permissions. Quit and reopen SilentTyper.",
-                    MacAccess.Access.Granted => "Accessibility and keyboard posting are enabled.",
-                    _ => $"Enable this copy in Accessibility. If already enabled, remove the old entry and add {bundle}."
-                };
+                DiagnosticLog.Write($"Running copy={(UnexpectedLocation ? "other" : "Applications")} access={access}");
+                PermissionDetail = MacAccess.Describe(access);
+                if (IsEditable && missing) StatusText = PermissionDetail;
                 OnPropertyChanged(nameof(PermissionDetail));
+                OnPropertyChanged(nameof(OfferRestart));
             }
         }
         else
@@ -186,17 +187,28 @@ public sealed partial class MainWindowViewModel
         GrantPermissionCommand = new RelayCommand(() =>
         {
             _permissions.RequestPermissions();
-            StatusText = "In System Settings, switch SilentTyper on. This banner disappears by itself once it works.";
+            RefreshPermissions();
         });
-        ResetPermissionCommand = new RelayCommand(() =>
+        CheckPermissionCommand = new RelayCommand(() =>
         {
-            _permissions.ResetPermissions();
-            StatusText = "Check Accessibility for this copy of SilentTyper. Enable it and reopen if needed.";
+            if (IsEditable) StatusText = RefreshPermissions() ? "Permission granted." : PermissionDetail;
+            else RefreshPermissions();
+        });
+        RevealAppCommand = new RelayCommand(() =>
+        {
+#if MACOS
+            if (!MacAccess.Reveal()) StatusText = "Couldn’t open Finder. Check the path in Diagnostics.";
+#endif
         });
         RefreshPermissions();
         if (!IsMac && !NeedsPermission) return;
-        _permissionTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _permissionTimer.Tick += (_, _) => RefreshPermissions();
+        _permissionTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _permissionTimer.Tick += (_, _) =>
+        {
+            var granted = RefreshPermissions();
+            var interval = TimeSpan.FromSeconds(granted && IsEditable ? 10 : 2);
+            if (_permissionTimer.Interval != interval) _permissionTimer.Interval = interval;
+        };
         _permissionTimer.Start();
     }
 }

@@ -8,6 +8,31 @@ namespace SilentTyper.Platform.MacOS.Tests;
 public sealed class MacOSPlatformTests
 {
     [TestMethod]
+    public void TrustAndPostingAreIndependentAndNeverCached()
+    {
+        bool trusted = false, posting = false;
+        MacOSPermissionService.Access Check() => MacOSPermissionService.CheckAccess(() => trusted, () => posting);
+        Assert.AreEqual(MacOSPermissionService.Access.AccessibilityDenied, Check());
+        trusted = true;
+        Assert.AreEqual(MacOSPermissionService.Access.PostingDenied, Check());
+        posting = true;
+        Assert.AreEqual(MacOSPermissionService.Access.Granted, Check());
+        trusted = false;
+        Assert.AreEqual(MacOSPermissionService.Access.AccessibilityDenied, Check());
+        Assert.AreEqual(MacOSPermissionService.Access.CheckFailed,
+            MacOSPermissionService.CheckAccess(() => true, () => throw new EntryPointNotFoundException()));
+    }
+
+    [TestMethod]
+    public void LocateRunningBundleWithoutGuessingFromItsName()
+    {
+        foreach (var folder in new[] { "/Applications/SilentTyper.app", "/Volumes/Test/SilentTyper.app",
+            "/Users/test/Downloads/SilentTyper 2.app", "/private/var/folders/AppTranslocation/x/d/SilentTyper.app" })
+            Assert.AreEqual(folder, MacOSPermissionService.BundlePath(folder + "/Contents/MacOS/SilentTyper"));
+        Assert.IsNull(MacOSPermissionService.BundlePath("/tmp/SilentTyper"));
+    }
+
+    [TestMethod]
     public void HeldPhysicalModifierBlocksPosting()
     {
         var injector = new MacOSInputInjector((_, _) => Assert.Fail("Unexpected keyboard event"), () => true);

@@ -185,6 +185,18 @@ internal static class NativeMethods
         }
     }
 
+    internal static string? MainBundleIdentifier()
+    {
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            var bundle = ObjcSendPointer(objc_getClass("NSBundle"), sel_registerName("mainBundle"));
+            var id = ObjcSendPointer(bundle, sel_registerName("bundleIdentifier"));
+            return Marshal.PtrToStringUTF8(ObjcSendPointer(id, sel_registerName("UTF8String")));
+        }
+        finally { objc_autoreleasePoolPop(pool); }
+    }
+
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 
     [DllImport(ObjC)]

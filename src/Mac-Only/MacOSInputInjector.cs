@@ -36,13 +36,9 @@ public sealed class MacOSInputInjector : IInputInjector
 
     public InjectionResult PrepareForSession()
     {
-        if (!MacOSPermissionService.IsTrusted())
-        {
-            MacOSPermissionService.Prompt();
-            return InjectionResult.Failed(
-                1,
-                "SilentTyper needs Accessibility permission. Click \"Open Accessibility\" at the top of SilentTyper, switch SilentTyper on, then try again.");
-        }
+        var access = MacOSPermissionService.CheckAccess();
+        if (access != MacOSPermissionService.Access.Granted)
+            return InjectionResult.Failed(1, MacOSPermissionService.Describe(access));
 
         if (!WaitForModifierRelease())
         {
@@ -65,12 +61,9 @@ public sealed class MacOSInputInjector : IInputInjector
         if (++_actionsSincePermissionCheck >= PermissionCheckInterval)
         {
             _actionsSincePermissionCheck = 0;
-            if (!MacOSPermissionService.IsTrusted())
-            {
-                return InjectionResult.Failed(
-                    1,
-                    "macOS turned off SilentTyper's Accessibility permission. Turn it back on in System Settings, then resume.");
-            }
+            var access = MacOSPermissionService.CheckAccess();
+            if (access != MacOSPermissionService.Access.Granted)
+                return InjectionResult.Failed(1, MacOSPermissionService.Describe(access));
         }
 
         var hold = action.HoldMilliseconds > 0 ? action.HoldMilliseconds : DefaultHoldMilliseconds;

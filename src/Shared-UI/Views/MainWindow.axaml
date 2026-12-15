@@ -373,14 +373,19 @@
             </Grid>
           </Grid>
         </Border>
+        <TextBlock IsVisible="{Binding UnexpectedLocation}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                   Text="{Binding LocationWarning}"/>
         <Border IsVisible="{Binding NeedsPermission}" Classes="notice">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="3">
-              <TextBlock Foreground="{DynamicResource ErrorBrush}" FontWeight="SemiBold" Text="Allow Accessibility to start typing" TextWrapping="Wrap"/>
-              <TextBlock TextWrapping="Wrap" Text="{Binding PermissionDetail}"/>
-            </StackPanel>
-            <Button Grid.Column="1" Classes="primary" Content="Open Accessibility" Command="{Binding GrantPermissionCommand}"/>
-          </Grid>
+          <StackPanel Spacing="5">
+            <TextBlock FontWeight="SemiBold" Text="Typing in other apps is unavailable. Preview still works." TextWrapping="Wrap"/>
+            <TextBlock TextWrapping="Wrap" Text="{Binding PermissionDetail}" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel>
+              <Button Classes="primary" Content="Open Accessibility Settings" Command="{Binding GrantPermissionCommand}"/>
+              <Button Classes="quiet" Content="Check Again" Command="{Binding CheckPermissionCommand}"/>
+              <Button Classes="quiet" IsVisible="{Binding OfferRestart}" IsEnabled="{Binding IsEditable}" Content="Restart SilentTyper" Click="RestartForAccess"/>
+              <Button Classes="quiet" IsVisible="{Binding IsMac}" Content="Show in Finder" Command="{Binding RevealAppCommand}"/>
+            </WrapPanel>
+          </StackPanel>
         </Border>
         <TextBlock Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding ShowKeyWarning}" Text="{Binding KeyWarning}" Margin="0,9,0,0" FontSize="12" TextWrapping="Wrap"/>
         <Button Classes="quiet" Content="Retry once without keyboard or mouse protection" Click="RetryGuard" IsVisible="{Binding GuardUnavailable}"/>
@@ -844,8 +849,8 @@
           </Grid>
           <Button IsVisible="{Binding !NeedsPermission}" Classes="primary positive" IsEnabled="{Binding !InvalidDelay}" Content="{Binding CountdownAction}" HorizontalAlignment="Stretch" Click="Begin"/>
           <StackPanel IsVisible="{Binding NeedsPermission}" Spacing="8">
-            <TextBlock Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Text="Cannot start. Enable SilentTyper in Privacy &amp; Security > Accessibility, then return here."/>
-            <Button Classes="primary" Content="Open Accessibility" HorizontalAlignment="Stretch" Command="{Binding GrantPermissionCommand}"/>
+            <TextBlock Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Text="{Binding PermissionDetail}"/>
+            <Button Classes="primary" Content="Open Accessibility Settings" HorizontalAlignment="Stretch" Command="{Binding GrantPermissionCommand}"/>
           </StackPanel>
         </StackPanel>
         </ScrollViewer>
@@ -930,7 +935,12 @@
           <ScrollViewer MaxHeight="205" HorizontalScrollBarVisibility="Disabled">
             <TextBlock Text="{Binding Diagnostics}" TextWrapping="Wrap"/>
           </ScrollViewer>
-          <Button IsVisible="{Binding IsMac}" Classes="quiet" Content="Reset SilentTyper Accessibility access" Command="{Binding ResetPermissionCommand}" ToolTip.Tip="Remove the old permission entry, then grant access again."/>
+          <StackPanel IsVisible="{Binding IsMac}" Spacing="4">
+            <TextBlock Text="Troubleshoot Permissions" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding RunningCopy}" TextWrapping="Wrap"/>
+            <Button Classes="quiet" Content="Show in Finder" Command="{Binding RevealAppCommand}"/>
+            <TextBlock TextWrapping="Wrap" Text="Multiple entries? Quit older copies. In Accessibility, remove only obsolete SilentTyper entries with −, then add the Applications copy with +."/>
+          </StackPanel>
           <Button Classes="primary" Click="RunChecks" Content="Check again" HorizontalAlignment="Stretch"/>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="Checks stay inside SilentTyper. To test delivery, load a sample, then start in a blank document. Undo import restores your draft."/>
           <Button Classes="quiet" Click="UseTestDraft" Content="Load sample draft" IsEnabled="{Binding !HasRecovery}" Foreground="{DynamicResource SuccessBrush}"/>

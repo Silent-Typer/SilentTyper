@@ -14,7 +14,31 @@ public sealed class MainWindowWorkflowTests
         public bool HasRequiredPermissions { get; set; }
         public bool Requested { get; private set; }
         public void RequestPermissions() => Requested = true;
-        public void ResetPermissions() => HasRequiredPermissions = false;
+    }
+
+    [TestMethod]
+    public void ReopeningAndCheckingPermissionNeverRequestsAccess()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var permissions = new TestPermissions { HasRequiredPermissions = true };
+            for (int launch = 0; launch < 2; launch++)
+            {
+                using var model = new MainWindowViewModel(new SettingsService(directory.FullName),
+                    _ => new DesktopServices(new FakeInjector(), new FakeTargets(), new FakeGuard(), new FakeMonitor(),
+                        new FakeCues(), new FakeHotkeys(), permissions), new ManualClock());
+                Assert.IsFalse(model.NeedsPermission);
+                permissions.HasRequiredPermissions = false;
+                model.CheckPermissionCommand.Execute(null);
+                Assert.IsTrue(model.NeedsPermission);
+                permissions.HasRequiredPermissions = true;
+                model.CheckPermissionCommand.Execute(null);
+                Assert.IsFalse(model.NeedsPermission);
+                Assert.IsFalse(permissions.Requested);
+            }
+        }
+        finally { directory.Delete(true); }
     }
 
     [TestMethod]
