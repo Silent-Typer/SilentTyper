@@ -6,6 +6,8 @@ Preview a draft, choose a pace, and type it into the text field you focus. Pause
 
 **Current source · 3.3.0**  ·  [View source](src/)  ·  [Previous versions](docs/history.md)  ·  [Changelog](CHANGELOG.md)
 
+## Downloads
+
 <!-- downloads -->
 
 [![Download for macOS](docs/mac.svg)](https://raw.githubusercontent.com/Silent-Typer/SilentTyper/v3.2.3/3.2.3/Downloads/SilentTyper-3.2.3-osx-arm64.zip)  [![Download for Windows](docs/windows.svg)](https://raw.githubusercontent.com/Silent-Typer/SilentTyper/v3.2.3/3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip)
@@ -13,6 +15,15 @@ Preview a draft, choose a pace, and type it into the text field you focus. Pause
 **Archived downloads** · Mac 3.2.3 passed a launch check. Windows 3.1.11 was cross-built and lacks a native launch test. Neither is the 3.3.0 build. [Verify checksums](docs/archive.sha256) · [GitHub Releases](https://github.com/Silent-Typer/SilentTyper/releases)
 
 <!-- /downloads -->
+
+For a first install, choose the ZIP for your platform. The source archives on GitHub contain code. The versioned `.tar.gz` packages on future releases are for the in-app updater.
+
+Before opening a ZIP, compare its SHA-256 hash with the matching filename in the checksums linked above. From the download folder, replace `FILE.zip` with the downloaded filename.
+
+- macOS Terminal — `shasum -a 256 "FILE.zip"`
+- Windows PowerShell — `Get-FileHash -Algorithm SHA256 -LiteralPath ".\FILE.zip"`
+
+If the hash differs, stop and discard the file.
 
 ## Install
 
@@ -23,7 +34,13 @@ Preview a draft, choose a pace, and type it into the text field you focus. Pause
 
 Paste a draft or open a text file. Choose a typing style and speed, then use **Preview** to rehearse locally. Check your Stop shortcut. Click **Start** and focus an empty practice document before the countdown ends.
 
-Draft restoration is optional. In 3.3.0, **Settings → About** controls GitHub checks at startup and after typing. Updates require your approval before download and restart. Save your draft first.
+Draft restoration is optional. Save your draft before updating.
+
+## Updates
+
+Versions through 3.2.3 need a manual ZIP installation to switch to the new updater. Wait for a stable 3.3.0 or newer release, quit the old copy and install the new ZIP using the steps above. Keep the original app or folder name and use a writable location.
+
+In 3.3.0, **Settings → About** controls checks at startup and after typing. **Check now** works even when automatic checks are off. Until the first stable release, the app may report that your build is newer than the archived version. Choose **Not now** to hide that version’s prompt until relaunch, or **Update** followed by **Update and restart** to approve one download. If verification fails, check again from About.
 
 [User guide](docs/HOW-TO-USE.txt) · [Security and privacy](SECURITY.md)
 

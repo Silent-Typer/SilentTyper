@@ -21,7 +21,7 @@ When collaborating, search open issues and pull requests first. Link the issue, 
 
 ## Validate
 
-Use the .NET SDK in global.json and Python 3. Run python3 tools/check.py and git diff --check. On Apple Silicon use Xcode command line tools. On Windows use PowerShell 7. Build outputs go under artifacts/VERSION. Move earlier local artifacts aside before rebuilding.
+Use the .NET SDK in global.json and Python 3. Run `python3 tools/check.py`, `python3 -m unittest discover -s tests -p test_release.py` and `git diff --check`. The release tests use temporary fixture packages and mock GitHub responses. On Apple Silicon use Xcode command line tools. On Windows use PowerShell 7. Build outputs go under artifacts/VERSION. Move earlier local artifacts aside before rebuilding.
 
 ```sh
 SILENTTYPER_SIGN_IDENTITY=- bash Build-Mac.command

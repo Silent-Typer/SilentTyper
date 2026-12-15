@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import plistlib
 import shutil
 import tarfile
 from urllib.request import Request, urlopen
@@ -26,7 +27,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def check_pair(archive, update, platform):
+def check_pair(archive, update, platform, version):
     prefix = "SilentTyper.app/" if platform == "osx-arm64" else "SilentTyper/"
     expected = "Contents/MacOS/SilentTyper" if platform == "osx-arm64" else "SilentTyper.exe"
     require(0 < update.stat().st_size <= 160 * 1024**2, "Invalid update size")
@@ -40,6 +41,12 @@ def check_pair(archive, update, platform):
             require(name not in files and not name.endswith((".pdb", ".DS_Store")), name)
             with z.open(item) as data:
                 files[name] = digest(data)
+        mac = platform == "osx-arm64"
+        marker = "Contents/Info.plist" if mac else "SilentTyper.version"
+        require(marker in files, f"Missing version metadata for {platform}")
+        data = z.read(prefix + marker)
+        actual = plistlib.loads(data).get("CFBundleShortVersionString") if mac else data.decode("ascii").strip()
+        require(actual == version, f"Packaged version differs from VERSION for {platform}")
     require(expected in files, f"No executable for {platform}")
     with tarfile.open(update, "r:gz") as tar:
         for item in tar:
@@ -58,7 +65,7 @@ def prepare(source, destination):
         stem = f"SilentTyper-{version}-{platform}"
         archive, = source.rglob(stem + ".zip")
         update, = source.rglob(stem + ".tar.gz")
-        check_pair(archive, update, platform)
+        check_pair(archive, update, platform, version)
         assets[stable] = archive
         assets[update.name] = update
     require(not destination.exists(), "Use an empty, new output path")
@@ -83,7 +90,11 @@ def verify(activate):
     with urlopen(BASE + "SHA256SUMS", timeout=30) as response:
         sums = response.read(4096)
     require("sha256:" + sha256(sums).hexdigest() == assets["SHA256SUMS"]["digest"], "Checksum file mismatch")
-    expected = {name: value for value, name in (line.split() for line in sums.decode().splitlines())}
+    expected = {}
+    for line in sums.decode().splitlines():
+        value, name = line.split()
+        require(name not in expected, f"Duplicate checksum for {name}")
+        expected[name] = value
     names = set(NAMES.values()) | {f"SilentTyper-{tag[1:]}-{p}.tar.gz" for p in NAMES}
     require(set(expected) == names, "Incomplete release")
     for name in sorted(names):
@@ -118,7 +129,7 @@ if __name__ == "__main__":
         version = (ROOT / "VERSION").read_text().strip()
         base = ROOT / "artifacts" / version / "Downloads"
         stem = f"SilentTyper-{version}-{args.platform}"
-        check_pair(base / (stem + ".zip"), base / (stem + ".tar.gz"), args.platform)
+        check_pair(base / (stem + ".zip"), base / (stem + ".tar.gz"), args.platform, version)
     elif args.command == "prepare":
         prepare(args.source, args.destination)
     else:
