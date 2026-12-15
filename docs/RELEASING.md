@@ -32,6 +32,37 @@ CI checks the tag against VERSION, tests both packaged apps, simulates update st
 
 A maintainer must verify the tagged commit, permission to distribute, third-party notices, signatures, checksum file, archive layout and startup on each platform. Test an upgrade from an older installation and a failed update. Test private mode and Accessibility with sample text. CI currently uses an ad-hoc signature on Mac and produces unsigned Windows files. Obtain Developer ID signing and notarization for trusted Mac distribution and a trusted Windows signature for publisher identification. Sign before packaging both formats and recalculate checksums. Keep private keys outside the repository.
 
+### Verify the Apple Silicon release
+
+The tag workflow prepares a development build for the draft. Changing `SILENTTYPER_SIGN_IDENTITY` alone cannot prepare a distribution build. `Build-Mac.command` explicitly disables timestamps and does not enable Hardened Runtime. Keep the draft unpublished until a maintainer has prepared and verified the final assets.
+
+1. In a trusted signing environment, sign nested code first and the app last with the approved Developer ID Application identity, secure timestamps and Hardened Runtime. Review any .NET runtime entitlements and test the signed app on Apple Silicon. Follow [Apple’s notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+2. Follow [Apple’s notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) for the signed app. Require an accepted result, review the log and staple the ticket to the app. Recreate both the ZIP and update archive from that final bundle. Regenerate SHA256SUMS for the final assets.
+3. Extract the final ZIP into a clean folder. From that folder run the checks below. Confirm the expected Developer ID authority, team ID, timestamp, runtime flag, bundle identifier and version matching VERSION. Require successful ticket validation and Gatekeeper assessment.
+
+~~~sh
+app=SilentTyper.app
+codesign --verify --deep --strict --verbose=2 -R='identifier "com.silenttyper.app"' "$app"
+codesign --display --verbose=4 "$app"
+plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist"
+xcrun stapler validate "$app"
+spctl --assess --type execute --verbose=4 "$app"
+~~~
+
+4. From the repository root, place the final versioned pair in `artifacts/<VERSION>/Downloads/` in a clean verification checkout. Run the same staging test as CI on Apple Silicon. It uses a simulated older client and a local package. It does not replace an installed copy.
+
+~~~sh
+export ST_VERSION="$(cat VERSION)"
+export ST_PACKAGE="$PWD/artifacts/$ST_VERSION/Downloads/SilentTyper-$ST_VERSION-osx-arm64.tar.gz"
+python3 tools/release.py check osx-arm64
+dotnet test tests/SilentTyper.Platform.Windows.Tests -c Release -p:PackageTest=true -p:Version=0.0.1 --filter FullyQualifiedName~StageBuiltRelease
+bash tests/Check-Mac-Launch.command "artifacts/$ST_VERSION/Downloads/SilentTyper-$ST_VERSION-osx-arm64.zip"
+~~~
+
+The updater checks the signature and bundle identifier without pinning the Developer ID team. Verify publisher identity separately. In a disposable account, test first launch from a browser download of the draft ZIP. For an end-to-end upgrade rehearsal, use an isolated test harness with a previously installed updater-capable build and a simulated release feed. The live updater cannot see drafts. If no such build is available, record the upgrade as unverified. Confirm restart, the new version, Accessibility and the previous copy in the sibling `.SilentTyper-*` folder. A failed verification must leave the installed copy usable. Record the results before sign-off.
+
+### Publish and verify links
+
 Only after explicit publication approval should a maintainer review the draft in GitHub Releases and choose **Publish release** as the latest stable build. A draft is invisible to the updater. No workflow publishes automatically.
 
 Run `python3 tools/release.py verify --activate` once after the first stable publication. The command downloads all four assets through the stable public URLs and validates both GitHub digests and SHA256SUMS before changing the local README buttons. Review and commit the README change. Subsequent releases reuse the same URLs. Run `python3 tools/release.py verify` after each publication. Use Settings → About → Check now on an older client to confirm the prompt. Users on versions through 3.2.3 need one manual installation.
