@@ -64,6 +64,7 @@ $guide = Get-Content -LiteralPath (Join-Path $here "docs\HOW-TO-USE.txt") -Raw -
 $guide = $guide -replace '^SilentTyper [0-9.]+ ', "SilentTyper $Version " -replace 'the [0-9.]+ Mac ZIP', "the $Version Mac ZIP"
 [IO.File]::WriteAllText((Join-Path $appFolder "HOW-TO-USE.txt"), $guide)
 Copy-Item -LiteralPath (Join-Path $here "src\Shared-UI\Assets\Geist\Geist-OFL.txt") -Destination $appFolder
+Copy-Item -LiteralPath (Join-Path $here "src\Shared-UI\Assets\Fonts\OFL.txt") -Destination (Join-Path $appFolder "JetBrainsMono-OFL.txt")
 Set-Content (Join-Path $appFolder 'SilentTyper.version') $Version -Encoding ascii
 python (Join-Path $here 'tools/update_package.py') $appFolder win-x64
 if ($LASTEXITCODE) { throw "Update packaging failed" }

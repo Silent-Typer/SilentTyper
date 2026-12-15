@@ -1,21 +1,39 @@
-# Historical versions
+# Previous versions
 
-The v3.2.3 tag preserves the pre-migration source folders. The table lists the first commits containing each folder. Download names describe the archives stored in Git.
+[GitHub Releases](https://github.com/Silent-Typer/SilentTyper/releases) · [Original version folders](https://github.com/Silent-Typer/SilentTyper/tree/v3.2.3) · [SHA-256 checksums](archive.sha256)
 
-| Version folder | First commit adding the folder | ZIP assets present in backup tree |
-| --- | --- | --- |
-| 3.1.1 | 85369f7 | SilentTyper-3.1.1-osx-arm64.zip,SilentTyper-3.1.1-win-x64.zip |
-| 3.1.2 | 85369f7 | SilentTyper-3.1.2-osx-arm64.zip,SilentTyper-3.1.2-win-x64.zip |
-| 3.1.3 | b1f5290 | SilentTyper-3.1.3-osx-arm64.zip |
-| 3.1.4 | b1f5290 | SilentTyper-3.1.4-osx-arm64.zip |
-| 3.1.5 | b1f5290 | SilentTyper-3.1.5-win-x64.zip |
-| 3.1.6 | b1f5290 | SilentTyper-3.1.6-osx-arm64.zip |
-| 3.1.7 | b1f5290 | SilentTyper-3.1.7-win-x64.zip |
-| 3.1.8 | 0f093d5 | SilentTyper-3.1.8-osx-arm64.zip,SilentTyper-3.1.8-win-x64.zip |
-| 3.1.9 | 18c3b7f | SilentTyper-3.1.9-osx-arm64.zip,SilentTyper-3.1.9-win-x64.zip |
-| 3.1.10 | 22cfdb1 | SilentTyper-3.1.10-osx-arm64.zip,SilentTyper-3.1.10-win-x64.zip |
-| 3.1.11 | 4035b26 | SilentTyper-3.1.11-osx-arm64.zip,SilentTyper-3.1.11-win-x64.zip |
-| 3.2.0 | 83a4461 | SilentTyper-3.2.0-osx-arm64.zip |
-| 3.2.1 | 83a4461 | SilentTyper-3.2.1-osx-arm64.zip |
-| 3.2.2 | 46f4bda | SilentTyper-3.2.2-osx-arm64.zip |
-| 3.2.3 | 25ac904 | SilentTyper-3.2.3-osx-arm64.zip |
+These are archived development builds. The commits below recorded the packages. Several versions were imported together, so the commits do not prove when or how a binary was built. The existing v3.2.3 tag preserves all 21 packages. The 3.1.1 folder contains packages and notes only.
+
+| Version | Archive commit | Apple Silicon | Windows x64 |
+| --- | --- | --- | --- |
+| [3.2.3](https://github.com/Silent-Typer/SilentTyper/tree/25ac90400413d0303037805a1da7590b1e28dcc7/3.2.3) | [25ac904](https://github.com/Silent-Typer/SilentTyper/commit/25ac90400413d0303037805a1da7590b1e28dcc7) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/25ac90400413d0303037805a1da7590b1e28dcc7/3.2.3/Downloads/SilentTyper-3.2.3-osx-arm64.zip) | — |
+| [3.2.2](https://github.com/Silent-Typer/SilentTyper/tree/46f4bda175182edd9e4ddb25ccbeda6edbac4da5/3.2.2) | [46f4bda](https://github.com/Silent-Typer/SilentTyper/commit/46f4bda175182edd9e4ddb25ccbeda6edbac4da5) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/46f4bda175182edd9e4ddb25ccbeda6edbac4da5/3.2.2/Downloads/SilentTyper-3.2.2-osx-arm64.zip) | — |
+| [3.2.1](https://github.com/Silent-Typer/SilentTyper/tree/83a4461c6c90705e2e4f489778085e6db31e117a/3.2.1) | [83a4461](https://github.com/Silent-Typer/SilentTyper/commit/83a4461c6c90705e2e4f489778085e6db31e117a) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/83a4461c6c90705e2e4f489778085e6db31e117a/3.2.1/Downloads/SilentTyper-3.2.1-osx-arm64.zip) | — |
+| [3.2.0](https://github.com/Silent-Typer/SilentTyper/tree/83a4461c6c90705e2e4f489778085e6db31e117a/3.2.0) | [83a4461](https://github.com/Silent-Typer/SilentTyper/commit/83a4461c6c90705e2e4f489778085e6db31e117a) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/83a4461c6c90705e2e4f489778085e6db31e117a/3.2.0/Downloads/SilentTyper-3.2.0-osx-arm64.zip) | — |
+| [3.1.11](https://github.com/Silent-Typer/SilentTyper/tree/4035b26ed385c9cd9d58a47bea3de4838133eff3/3.1.11) | [4035b26](https://github.com/Silent-Typer/SilentTyper/commit/4035b26ed385c9cd9d58a47bea3de4838133eff3) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/4035b26ed385c9cd9d58a47bea3de4838133eff3/3.1.11/Downloads/SilentTyper-3.1.11-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/4035b26ed385c9cd9d58a47bea3de4838133eff3/3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip) |
+| [3.1.10](https://github.com/Silent-Typer/SilentTyper/tree/22cfdb11206c901ce188603232ab76c2b9cd8c81/3.1.10) | [22cfdb1](https://github.com/Silent-Typer/SilentTyper/commit/22cfdb11206c901ce188603232ab76c2b9cd8c81) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/22cfdb11206c901ce188603232ab76c2b9cd8c81/3.1.10/Downloads/SilentTyper-3.1.10-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/22cfdb11206c901ce188603232ab76c2b9cd8c81/3.1.10/Downloads/SilentTyper-3.1.10-win-x64.zip) |
+| [3.1.9](https://github.com/Silent-Typer/SilentTyper/tree/18c3b7f9cd992d8860553ca885d8ab6dca56a6b2/3.1.9) | [18c3b7f](https://github.com/Silent-Typer/SilentTyper/commit/18c3b7f9cd992d8860553ca885d8ab6dca56a6b2) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/18c3b7f9cd992d8860553ca885d8ab6dca56a6b2/3.1.9/Downloads/SilentTyper-3.1.9-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/18c3b7f9cd992d8860553ca885d8ab6dca56a6b2/3.1.9/Downloads/SilentTyper-3.1.9-win-x64.zip) |
+| [3.1.8](https://github.com/Silent-Typer/SilentTyper/tree/0f093d5b981914d584d09cf1d2e298ce26b5630f/3.1.8) | [0f093d5](https://github.com/Silent-Typer/SilentTyper/commit/0f093d5b981914d584d09cf1d2e298ce26b5630f) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/0f093d5b981914d584d09cf1d2e298ce26b5630f/3.1.8/Downloads/SilentTyper-3.1.8-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/0f093d5b981914d584d09cf1d2e298ce26b5630f/3.1.8/Downloads/SilentTyper-3.1.8-win-x64.zip) |
+| [3.1.7](https://github.com/Silent-Typer/SilentTyper/tree/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.7) | [b1f5290](https://github.com/Silent-Typer/SilentTyper/commit/b1f52904b290cf927a5447aa988c33c81fc569e8) | — | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.7/Downloads/SilentTyper-3.1.7-win-x64.zip) |
+| [3.1.6](https://github.com/Silent-Typer/SilentTyper/tree/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.6) | [b1f5290](https://github.com/Silent-Typer/SilentTyper/commit/b1f52904b290cf927a5447aa988c33c81fc569e8) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.6/Downloads/SilentTyper-3.1.6-osx-arm64.zip) | — |
+| [3.1.5](https://github.com/Silent-Typer/SilentTyper/tree/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.5) | [b1f5290](https://github.com/Silent-Typer/SilentTyper/commit/b1f52904b290cf927a5447aa988c33c81fc569e8) | — | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.5/Downloads/SilentTyper-3.1.5-win-x64.zip) |
+| [3.1.4](https://github.com/Silent-Typer/SilentTyper/tree/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.4) | [b1f5290](https://github.com/Silent-Typer/SilentTyper/commit/b1f52904b290cf927a5447aa988c33c81fc569e8) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.4/Downloads/SilentTyper-3.1.4-osx-arm64.zip) | — |
+| [3.1.3](https://github.com/Silent-Typer/SilentTyper/tree/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.3) | [b1f5290](https://github.com/Silent-Typer/SilentTyper/commit/b1f52904b290cf927a5447aa988c33c81fc569e8) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/b1f52904b290cf927a5447aa988c33c81fc569e8/3.1.3/Downloads/SilentTyper-3.1.3-osx-arm64.zip) | — |
+| [3.1.2](https://github.com/Silent-Typer/SilentTyper/tree/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.2) | [85369f7](https://github.com/Silent-Typer/SilentTyper/commit/85369f74e8e04c372833cd85ef38ff4e5e8287ca) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.2/Downloads/SilentTyper-3.1.2-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.2/Downloads/SilentTyper-3.1.2-win-x64.zip) |
+| [3.1.1](https://github.com/Silent-Typer/SilentTyper/tree/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.1) | [85369f7](https://github.com/Silent-Typer/SilentTyper/commit/85369f74e8e04c372833cd85ef38ff4e5e8287ca) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.1/Downloads/SilentTyper-3.1.1-osx-arm64.zip) | [ZIP record](https://github.com/Silent-Typer/SilentTyper/blob/85369f74e8e04c372833cd85ef38ff4e5e8287ca/3.1.1/Downloads/SilentTyper-3.1.1-win-x64.zip) |
+
+Recover one package from a full clone using the path in archive.sha256.
+
+~~~sh
+git show v3.2.3:3.2.3/Downloads/SilentTyper-3.2.3-osx-arm64.zip > SilentTyper-3.2.3-osx-arm64.zip
+shasum -a 256 SilentTyper-3.2.3-osx-arm64.zip
+~~~
+
+Compare the hash before opening an archive. Historical Mac builds may be unnotarized. Many older Windows packages were cross-built without native testing. Archived ZIPs are separate from the current update feed.
+
+## Earlier snapshots
+
+- [Mac version 1.0 and the original Windows project](https://github.com/Silent-Typer/SilentTyper/tree/abfa33458053863aa022370a2e047cdc260d6586) contain the Swift and C# predecessors. Only the Mac version is confirmed by its bundle metadata.
+- [3.1.0](https://github.com/Silent-Typer/SilentTyper/tree/824bdc55bdb971041a5380c034f3d26945272a83) contains unpacked Mac and Windows builds and platform sources.
+- [3.1.1](https://github.com/Silent-Typer/SilentTyper/tree/ce526d5e96121ae5c4444ffb31d12b739cf42a9c/outputs) first appeared under outputs. The same ZIPs were later moved to the numbered folders.
+- [Earlier 3.1.2 packages](https://github.com/Silent-Typer/SilentTyper/tree/d788c0e1fb6dcb257da51e1a5701ba0c76956bb5/outputs) differ from the [revised pair](https://github.com/Silent-Typer/SilentTyper/tree/5ef01c4f0e4317192879515512cc86b51a459288/outputs) preserved in the table. Retain both commits. Only the revised ZIPs are listed in archive.sha256.

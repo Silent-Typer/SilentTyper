@@ -7,7 +7,8 @@ internal sealed record PublishedBuild(Version Version, Uri Download, string Hash
 
 internal static partial class GitHubUpdates
 {
-    internal const string Root = "https://raw.githubusercontent.com/Silent-Typer/SilentTyper/main/";
+    // Keep the legacy fallback independent of the current source-only README.
+    internal const string Root = "https://raw.githubusercontent.com/Silent-Typer/SilentTyper/v3.2.3/";
     internal static readonly Version Installed = Version.Parse(typeof(GitHubUpdates).Assembly.GetName().Version!.ToString(3));
     internal static readonly string Platform = OperatingSystem.IsMacOS() ? "osx-arm64" : "win-x64";
 

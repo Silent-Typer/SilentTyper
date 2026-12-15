@@ -10,7 +10,11 @@ if not re.fullmatch(r"(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){2}", version):
 secret = re.compile(r"gh[pousr]_[A-Za-z0-9]{35,}|github_pat_[A-Za-z0-9_]{65,}|AKIA[A-Z0-9]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
 for name in subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0"):
     path = Path(name)
-    if not name or re.match(r"^\d+\.\d+\.\d+/", name) or not path.is_file():
+    if re.match(r"^(?:\d+\.\d+\.\d+|artifacts|Downloads)/", name) or path.suffix.lower() in (
+        ".zip", ".dmg", ".exe", ".dll", ".pdb", ".dylib", ".pkg", ".msi", ".gz"
+    ) or ".app/" in name:
+        raise SystemExit(f"Build output in source tree: {path}")
+    if not name or not path.is_file():
         continue
     if path.suffix.lower() in (".key", ".p12", ".pfx", ".pem") or path.name == ".env":
         raise SystemExit(f"Sensitive file in index: {path}")
@@ -24,4 +28,6 @@ for name in subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\
         for ref in re.findall(r"uses:\s+(\S+)", path.read_text()):
             if not re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", ref):
                 raise SystemExit(f"Review action pin in {path}")
+if f"## {version}\n" not in Path("CHANGELOG.md").read_text():
+    raise SystemExit("Add release notes matching VERSION")
 print("Version, project markup, script syntax, action pins and credential checks passed.")

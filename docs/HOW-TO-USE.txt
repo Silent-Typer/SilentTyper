@@ -1,11 +1,20 @@
-SilentTyper 3.3.0 | Apple Silicon, macOS 14+
+SilentTyper 3.3.0 | macOS 14+ on Apple Silicon or Windows 10 build 19041+ on x64
+
+Windows
+Extract the entire SilentTyper folder somewhere writable. Start SilentTyper.exe
+from this folder. Keep its libraries and version file together. Use a target
+window with the same privilege level and avoid elevated or secure fields.
+
+macOS
 
 Quit older copies, unzip and move SilentTyper.app to Applications. This local
 build is ad-hoc signed and unnotarized. macOS may block it. Verify the source
 before opening. The bundle identifier remains com.silenttyper.app.
 
+Using SilentTyper on either platform
+
 Start with Help > Getting Started or Try a sample. Preview works locally at
-1×, 2× or 4×. For external typing, choose Open Accessibility and enable the
+1×, 2× or 4×. On Mac, for external typing, choose Open Accessibility and enable the
 installed copy in System Settings > Privacy & Security > Accessibility.
 If the entry is stale, remove it and add the installed copy again.
 

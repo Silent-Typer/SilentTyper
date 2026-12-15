@@ -1,30 +1,38 @@
-# SilentTyper
+<p align="center"><img src="src/Shared-UI/Assets/SilentTyper.png" width="82" alt=""></p>
 
-SilentTyper types a plain-text draft into the field you focus. You can preview the entire session locally before sending any keys.
+# Silent Typer
 
-**[Download 3.2.3 for Apple Silicon](3.2.3/Downloads/SilentTyper-3.2.3-osx-arm64.zip)** · [Windows x64 3.1.11](3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip) · [Current source](src/) · [GitHub Releases](https://github.com/Silent-Typer/SilentTyper/releases) · [Verification and limitations](3.2.3/Verification.md)
+Preview a draft, choose a pace, and type it into the text field you focus. Pause, resume or stop from the keyboard.
 
-## Install on macOS 14 or later
+**Current source · 3.3.0**  ·  [View source](src/)  ·  [Previous versions](docs/history.md)  ·  [Changelog](CHANGELOG.md)
 
-1. Quit older copies. Unzip the Mac download and move SilentTyper.app to Applications.
-2. This development build is ad-hoc signed and unnotarized. Gatekeeper may block it. Verify its origin before opening it.
-3. Try a sample and Preview. To type outside the app, enable the installed copy in System Settings → Privacy & Security → Accessibility.
-4. Check Settings → Shortcuts for your global Stop key. Click Start and focus a blank practice document before the countdown ends. Compare recorded progress with the actual document before resuming.
+<!-- downloads -->
 
-[Usage guide](3.2.3/Mac/HOW-TO-USE.txt) · [Changelog](3.2.3/CHANGELOG.md) · [Build instructions](CONTRIBUTING.md)
+[![Download for macOS](docs/mac.svg)](https://raw.githubusercontent.com/Silent-Typer/SilentTyper/v3.2.3/3.2.3/Downloads/SilentTyper-3.2.3-osx-arm64.zip)  [![Download for Windows](docs/windows.svg)](https://raw.githubusercontent.com/Silent-Typer/SilentTyper/v3.2.3/3.1.11/Downloads/SilentTyper-3.1.11-win-x64.zip)
 
-## Updates
+**Archived downloads** · Mac 3.2.3 passed a launch check. Windows 3.1.11 was cross-built and lacks a native launch test. Neither is the 3.3.0 build. [Verify checksums](docs/archive.sha256) · [GitHub Releases](https://github.com/Silent-Typer/SilentTyper/releases)
 
-Starting with 3.3.0, SilentTyper checks GitHub Releases on launch and after typing. Choose **Not now** to dismiss an offer, or save your draft and choose **Update → Update and restart**. Only then does the app fetch and verify the package, replace this copy and restart. No browser, GitHub account, Git installation or ZIP handling is needed for subsequent updates. Use **Settings → About** for manual checks or to disable automatic checks.
+<!-- /downloads -->
 
-Install the new updater once from [Releases](https://github.com/Silent-Typer/SilentTyper/releases) when published. Older builds use the original download flow. Use a writable folder for SilentTyper.app or the dedicated SilentTyper Windows folder. Keep personal files outside the installation. GitHub receives a web request, including your IP address, even in private mode when checks are enabled. Drafts and session details stay local.
+## Install
 
-## Development
+- **Apple Silicon · macOS 14+** — Unzip and move SilentTyper.app to Applications. Development builds are ad-hoc signed and unnotarized. macOS may block them. Verify the source before opening. For typing into other apps, grant Accessibility in System Settings → Privacy & Security.
+- **Windows x64 · Windows 10 build 19041+** — Extract the entire ZIP to a writable folder. Keep the files together and open SilentTyper.exe. Use a destination app running at the same privilege level.
 
-The shared source lives in [src](src/). See [developer setup](CONTRIBUTING.md), [agent rules](AGENTS.md), [usage](docs/HOW-TO-USE.txt) and [release instructions](docs/RELEASING.md). Archived downloads are retained below. Find historical source under the matching version in the [pre-migration snapshot](https://github.com/Silent-Typer/SilentTyper/tree/25ac90400413d0303037805a1da7590b1e28dcc7).
+## First session
 
-## Previous releases
+Paste a draft or open a text file. Choose a typing style and speed, then use **Preview** to rehearse locally. Check your Stop shortcut. Click **Start** and focus an empty practice document before the countdown ends.
 
-Previous Apple Silicon builds include [3.2.2](3.2.2/), [3.2.1](3.2.1/) and [3.2.0](3.2.0/).
+Draft restoration is optional. In 3.3.0, **Settings → About** controls GitHub checks at startup and after typing. Updates require your approval before download and restart. Save your draft first.
 
-[3.1.9](3.1.9/) includes both platform packages. [3.1.8](3.1.8/Downloads/) includes both platforms. Earlier builds are available for [Mac 3.1.6](3.1.6/Downloads/) and [Windows 3.1.7](3.1.7/Downloads/). Both platforms are also available in [3.1.2](3.1.2/Downloads/) and [3.1.1](3.1.1/Downloads/).
+[User guide](docs/HOW-TO-USE.txt) · [Security and privacy](SECURITY.md)
+
+## Build from source
+
+Use the .NET SDK pinned in [global.json](global.json) and Python 3.10+. On Apple Silicon, install Xcode Command Line Tools and run `SILENTTYPER_SIGN_IDENTITY=- bash Build-Mac.command`. On Windows x64, run `./Build-Windows.ps1` in PowerShell 7. Both commands run tests and write builds under `artifacts/`.
+
+[Development guide](CONTRIBUTING.md) · [Release process](docs/RELEASING.md)
+
+## License
+
+No project license has been granted in this repository. Bundled [Geist](src/Shared-UI/Assets/Geist/Geist-OFL.txt) and [JetBrains Mono](src/Shared-UI/Assets/Fonts/OFL.txt) retain their own licenses.

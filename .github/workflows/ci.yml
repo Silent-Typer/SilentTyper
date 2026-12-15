@@ -37,7 +37,9 @@ jobs:
       - run: python3 tools/check.py && bash -n Build-Mac.command && bash -n tests/Check-Mac-Launch.command
       - name: Validate release tag
         if: startsWith(github.ref, 'refs/tags/')
-        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          test "$GITHUB_REF_TYPE" = tag
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
@@ -86,6 +88,11 @@ jobs:
           export ST_PACKAGE="$GITHUB_WORKSPACE/artifacts/$ST_VERSION/Downloads/SilentTyper-$ST_VERSION-${{ matrix.platform }}.tar.gz"
           dotnet test tests/SilentTyper.Platform.Windows.Tests -c Release -p:PackageTest=true -p:Version=0.0.1 --filter FullyQualifiedName~StageBuiltRelease
         working-directory: .
+      - name: Compare first install and update contents
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then py=python; else py=python3; fi
+          "$py" tools/release.py check "${{ matrix.platform }}"
       - if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -94,30 +101,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'Silent-Typer/SilentTyper'
     needs: [checks, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          path: packages
-      - name: Prepare draft for human verification
+      - name: Require the tagged commit on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-
           test "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .behind_by)" = 0
-          version="${GITHUB_REF_NAME#v}"
-          files=()
-          for os in osx-arm64 win-x64; do
-            for ext in zip tar.gz; do
-              file="packages/$os/$version/Downloads/SilentTyper-$version-$os.$ext"
-              test -s "$file"
-              files+=("$file")
-            done
-          done
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: packages
+      - name: Validate and checksum both packages
+        run: |
+          python3 tools/release.py prepare packages staged > notes.md
+          echo >> notes.md
+          echo "Development packages are ad-hoc signed on macOS and unsigned on Windows." >> notes.md
+          echo "Source commit $GITHUB_SHA" >> notes.md
+          (cd staged && sha256sum -c SHA256SUMS)
+      - name: Leave release unpublished for maintainer approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" staged/* --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "Silent Typer ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true

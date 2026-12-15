@@ -1,7 +1,21 @@
 # Security and privacy
 
-Drafts and session recovery data stay on the computer. Autosave and recovery can leave local files. Do not paste secrets into a draft if local retention is inappropriate. The app needs Accessibility on macOS for typing into other apps. Use the stop shortcut and verify the destination before starting.
+## Reporting a problem
 
-The optional update check sends a standard HTTP request to GitHub for public release information. It does not upload draft text. Update and restart requires fresh approval before fetching and installing a release. GitHub may receive normal request metadata such as IP address.
+Use the repository’s **Security → Report a vulnerability** option if available. Otherwise contact a maintainer privately. Include the version, operating system and steps using sample text. Never attach a real draft, recovery files, unredacted logs or credentials to a public issue.
 
-Report vulnerabilities privately through GitHub’s **Security → Report a vulnerability**, if the repository owner has enabled private reporting. Do not post secrets in public issues. Before a public launch, the owner should enable private reporting and verify the project’s license, publication target, commit attribution, historical content, and release assets. Do not use an unverified archive or change system security settings just to launch it.
+## What the app accesses
+
+Silent Typer sends keys to the active field. Check your shortcut and destination before starting. Avoid passwords or other sensitive fields. macOS requires Accessibility for external typing. Do not disable OS security controls to run an unfamiliar build.
+
+Draft restoration and recovery can retain text on disk. Review Settings → Privacy to clear saved text or suspend saving for a private session. Diagnostics can include timing, session state and character counts. Review logs before sharing.
+
+When enabled, startup and end-of-session update checks contact GitHub, including in private mode. GitHub sees the IP address and request time. The request contains no draft, clipboard content or destination. Disable automatic checks in Settings → About.
+
+## Verification and recovery
+
+Save your draft before approving a restart. The updater checks the stable tag, operating system, download host, size and SHA-256 supplied by GitHub. On Mac it also verifies the bundle signature and version. GitHub and publisher access remain part of the trust boundary. A checksum alone cannot establish publisher identity.
+
+Use a dedicated writable application folder. The updater keeps the previous copy in a sibling `.SilentTyper-*` folder as `Previous.app` or `Previous`. If recovery is needed, quit Silent Typer, set aside the failed installation and restore the previous copy under the original name. Recheck Accessibility.
+
+Treat [historical packages](docs/history.md) as archival material. Public history can retain original author metadata and older development artifacts even after removal from the current tree.

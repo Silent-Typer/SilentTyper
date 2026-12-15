@@ -1,6 +1,6 @@
 # Working on SilentTyper
 
-Use one local repository folder per developer. Open the existing Silent-Typer folder in GitHub Desktop or your editor. Edit the current app under src and run tests under tests. Build scripts write to artifacts inside the same folder. Historical version folders are archives.
+Use one local repository folder per developer. Open the existing Silent-Typer folder in GitHub Desktop or your editor. Edit the current app under src and run tests under tests. Build scripts write to artifacts inside the same folder. Find older builds in [the archive](docs/history.md). Keep packaged binaries out of the source tree.
 
 ## Everyday changes
 
