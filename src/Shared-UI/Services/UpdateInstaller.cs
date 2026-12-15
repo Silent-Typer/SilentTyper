@@ -13,12 +13,29 @@ internal static class UpdateInstaller
 
     internal static async Task InstallAsync(PublishedBuild build, CancellationToken token)
     {
+#if MACOS
+        if (SilentTyper.Platform.MacOS.MacOSPermissionService.IsDevelopment)
+            throw new NotSupportedException();
+#endif
         var exe = new FileInfo(Environment.ProcessPath!);
         var folder = (Mac ? exe.Directory?.Parent?.Parent : exe.Directory) ?? throw new InvalidDataException();
         if (folder.Name != (Mac ? "SilentTyper.app" : "SilentTyper") || folder.LinkTarget != null ||
             Path.GetFullPath(Path.Combine(folder.FullName, Entry)) != exe.FullName ||
             (!Mac && File.ReadAllText(Path.Combine(folder.FullName, "SilentTyper.version")).Trim() != GitHubUpdates.Installed.ToString()))
             throw new InvalidDataException();
+        string? team = null;
+        if (Mac)
+        {
+            if (folder.FullName != "/Applications/SilentTyper.app")
+                throw new DirectoryNotFoundException();
+            team = await Task.Run(() =>
+            {
+                if (ReadInfo(folder.FullName, "CFBundleIdentifier") != "com.silenttyper.app")
+                    throw new NotSupportedException();
+                return VerifyBundle(folder.FullName, GitHubUpdates.Installed);
+            }, token).ConfigureAwait(false);
+            if (team == null) throw new InvalidDataException();
+        }
         string stage = Path.Combine(folder.Parent!.FullName, ".SilentTyper-" + Guid.NewGuid().ToString("N"));
         if (OperatingSystem.IsMacOS()) Directory.CreateDirectory(stage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         else Directory.CreateDirectory(stage);
@@ -26,7 +43,16 @@ internal static class UpdateInstaller
         {
             using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
             client.DefaultRequestHeaders.UserAgent.ParseAdd("SilentTyper");
-            await StageAsync(client, build, stage, token);
+            await StageAsync(client, build, stage, token).ConfigureAwait(false);
+            if (Mac)
+            {
+                var candidate = Path.Combine(stage, "SilentTyper.app");
+                if (ReadInfo(candidate, "CFBundleIdentifier") != "com.silenttyper.app" ||
+                    ReadInfo(candidate, "SilentTyperTeam") != team ||
+                    VerifyBundle(folder.FullName, GitHubUpdates.Installed) != team)
+                    throw new InvalidDataException();
+                Verify("/usr/sbin/spctl", "--assess", "--type", "execute", candidate);
+            }
             token.ThrowIfCancellationRequested();
             StartSwap(folder.FullName, stage, Environment.ProcessId);
         }
@@ -70,23 +96,56 @@ internal static class UpdateInstaller
         {
             var exe = Path.Combine(target, Entry);
             File.SetUnixFileMode(exe, (UnixFileMode)493);
-            Verify(null, "/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=identifier \"com.silenttyper.app\"", target);
-            Verify(build.Version.ToString(), "/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-expect", "string",
-                "-o", "-", Path.Combine(target, "Contents/Info.plist"));
+            VerifyBundle(target, build.Version);
         }
         else if (!File.Exists(Path.Combine(target, Entry)) ||
                  File.ReadAllText(Path.Combine(target, "SilentTyper.version")).Trim() != build.Version.ToString())
             throw new InvalidDataException();
     }
 
-    private static void Verify(string? expected, string tool, params string[] args)
+    private static string ReadInfo(string bundle, string key) =>
+        Verify("/usr/bin/plutil", "-extract", key, "raw", "-expect", "string",
+            "-o", "-", Path.Combine(bundle, "Contents/Info.plist"));
+
+    internal static string PublisherRequirement(string team)
+    {
+        if (!Regex.IsMatch(team, @"\A[A-Z0-9]{10}\z")) throw new InvalidDataException();
+        return $"""identifier "com.silenttyper.app" and anchor apple generic and certificate leaf[subject.OU] = "{team}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists""";
+    }
+
+    private static string? VerifyBundle(string bundle, Version version)
+    {
+        if (ReadInfo(bundle, "CFBundleExecutable") != "SilentTyper" ||
+            ReadInfo(bundle, "CFBundleVersion") != version.ToString() ||
+            ReadInfo(bundle, "CFBundleShortVersionString") != version.ToString())
+            throw new InvalidDataException();
+        var id = ReadInfo(bundle, "CFBundleIdentifier");
+        string? team = id switch
+        {
+            "com.silenttyper.app.dev" => null,
+            "com.silenttyper.app" => ReadInfo(bundle, "SilentTyperTeam"),
+            _ => throw new InvalidDataException()
+        };
+        var requirement = team == null ? "identifier \"com.silenttyper.app.dev\"" : PublisherRequirement(team);
+        Verify("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=" + requirement, bundle);
+        return team;
+    }
+
+    private static string Verify(string tool, params string[] args)
     {
         var info = new ProcessStartInfo(tool) { UseShellExecute = false, RedirectStandardOutput = true };
         foreach (var arg in args) info.ArgumentList.Add(arg);
         using var process = Process.Start(info) ?? throw new IOException();
-        var result = process.StandardOutput.ReadToEnd().Trim();
-        if (!process.WaitForExit(10000) || process.ExitCode != 0 || (expected != null && result != expected))
+        var output = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(30000))
+        {
+            process.Kill();
             throw new InvalidDataException();
+        }
+        var result = output.GetAwaiter().GetResult().Trim();
+        if (process.ExitCode != 0)
+            throw new InvalidDataException();
+        return result;
     }
 
     internal static void Extract(Stream stream, string target, CancellationToken token)
@@ -130,16 +189,20 @@ internal static class UpdateInstaller
                   /bin/sleep .1
                 done
                 kill -0 "$1" 2>/dev/null && exit 1
-                /bin/mv "$2" Previous.app || exit 1
+                [ -d "$2" ] && [ ! -L "$2" ] && [ ! -e Previous ] || exit 1
+                [ "$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$2/Contents/Info.plist")" = "$3" ] || exit 1
+                [ -d SilentTyper.app ] && [ ! -L SilentTyper.app ] || exit 1
+                /bin/mv "$2" Previous || exit 1
                 if ! /bin/mv SilentTyper.app "$2" || ! /usr/bin/open -n "$2"; then
-                  [ ! -e "$2" ] || /bin/mv "$2" Failed.app
-                  /bin/mv Previous.app "$2" && /usr/bin/open -n "$2"
+                  [ ! -e "$2" ] || /bin/mv "$2" Failed || exit 1
+                  /bin/mv Previous "$2" && /usr/bin/open -n "$2"
                   exit 1
                 fi
                 """);
             info.ArgumentList.Add("update");
             info.ArgumentList.Add(pid.ToString());
             info.ArgumentList.Add(current);
+            info.ArgumentList.Add(GitHubUpdates.Installed.ToString());
         }
         else
         {

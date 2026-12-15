@@ -7,16 +7,20 @@ window with the same privilege level and avoid elevated or secure fields.
 
 macOS
 
-Quit older copies, unzip and move SilentTyper.app to Applications. This local
-build is ad-hoc signed and unnotarized. macOS may block it. Verify the source
-before opening. The bundle identifier remains com.silenttyper.app.
+Quit all copies. Install a verified release as /Applications/SilentTyper.app.
+For a development build, rename the extracted app to SilentTyper Dev.app
+before moving it to Applications. Dev has its own local data and permissions.
+Do not replace a release with a development build or override macOS security.
 
 Using SilentTyper on either platform
 
 Start with Help > Getting Started or Try a sample. Preview works locally at
 1×, 2× or 4×. On Mac, for external typing, choose Open Accessibility and enable the
 installed copy in System Settings > Privacy & Security > Accessibility.
-If the entry is stale, remove it and add the installed copy again.
+Use Show in Finder to see which copy is running. Remove only identified
+obsolete SilentTyper entries with the minus button and add the installed
+copy with plus. Return to SilentTyper and choose Check Again if needed.
+If keyboard access stays blocked, save your work and restart the same copy.
 
 Paste a draft, drop a .txt, .text or .md file, or choose Open File. Select a
 style and speed. Adjust changes variation, mistakes and sentence pauses.
@@ -57,6 +61,6 @@ Choose Settings > About for Check now or to turn off automatic checks.
 When prompted, choose Not now or Update. The app never downloads or installs
 an update automatically. Not now hides that version’s prompt until relaunch.
 You can always check again from Settings > About.
-Save your draft before updating. Update fetches and verifies the new app,
+Mac development builds require manual updates. Save your draft before updating. Update fetches and verifies the new app,
 then restarts it in place. Keep the app in a writable folder. On Windows
 keep the entire SilentTyper folder together. Check Accessibility if prompted.

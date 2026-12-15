@@ -14,8 +14,8 @@ When enabled, startup and end-of-session update checks contact GitHub, including
 
 ## Verification and recovery
 
-Save your draft before approving a restart. The updater checks the stable tag, operating system, download host, size and SHA-256 supplied by GitHub. On Mac it also verifies the bundle signature and version. GitHub and publisher access remain part of the trust boundary. A checksum alone cannot establish publisher identity.
+Save your draft before approving a restart. The updater checks the stable tag, operating system, download host, size and SHA-256 supplied by GitHub. On Mac the production installer requires the canonical Applications path, matching Developer ID team, bundle identity, executable, both version fields and a successful Gatekeeper assessment. Development builds require manual replacement. GitHub and publisher access remain part of the trust boundary. A checksum alone cannot establish publisher identity.
 
-Use a dedicated writable application folder. The updater keeps the previous copy in a sibling `.SilentTyper-*` folder as `Previous.app` or `Previous`. If recovery is needed, quit Silent Typer, set aside the failed installation and restore the previous copy under the original name. Recheck Accessibility.
+Use a dedicated writable application folder. The updater keeps the previous copy in a sibling `.SilentTyper-*` folder as `Previous` (older Mac builds used `Previous.app`). If recovery is needed, quit Silent Typer, set aside the failed installation and restore the previous copy under the original name. Recheck Accessibility.
 
 Treat [historical packages](docs/history.md) as archival material. Public history can retain original author metadata and older development artifacts even after removal from the current tree.

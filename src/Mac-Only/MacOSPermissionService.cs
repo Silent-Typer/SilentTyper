@@ -3,44 +3,36 @@ using SilentTyper.Core;
 
 namespace SilentTyper.Platform.MacOS;
 
-// SilentTyper only needs ONE macOS permission: Accessibility. It lets the app
-// send key presses and watch for your own keyboard/mouse while typing.
-// (Older versions also asked for Input Monitoring, which caused confusing
-// half-granted states. That is no longer needed.)
 public sealed class MacOSPermissionService : IPermissionService
 {
-    private const string BundleId = "com.silenttyper.app";
+    private static readonly Lazy<string?> Identifier = new(NativeMethods.MainBundleIdentifier);
+    public static bool IsDevelopment => Identifier.Value == "com.silenttyper.app.dev";
+    public static string AppName => IsDevelopment ? "SilentTyper Dev" : "SilentTyper";
+    public static string InstallPath => $"/Applications/{AppName}.app";
     private const string AccessibilitySettings =
         "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 
+    public static string? RunningBundle => BundlePath(Environment.ProcessPath);
+    internal static string? BundlePath(string? executable)
+    {
+        const string suffix = "/Contents/MacOS/SilentTyper";
+        return executable != null && executable.EndsWith(".app" + suffix, StringComparison.Ordinal)
+            ? executable[..^suffix.Length] : null;
+    }
+
     public bool HasRequiredPermissions => IsTrusted();
-
-    public void RequestPermissions()
-    {
-        Prompt();
-        OpenSettings();
-    }
-
-    // Fixes the classic "switch is on but it still doesn't work" problem: after
-    // the app is rebuilt or moved, macOS keeps a stale entry for the old copy.
-    // Removing it makes macOS add a fresh entry for this copy.
-    public void ResetPermissions()
-    {
-        RunQuietly("/usr/bin/tccutil", $"reset Accessibility {BundleId}");
-        Prompt();
-        OpenSettings();
-    }
-
     internal static bool IsTrusted() => CheckAccess() == Access.Granted;
-
     public enum Access { AccessibilityDenied, PostingDenied, Granted, CheckFailed }
 
-    public static Access CheckAccess()
+    public static Access CheckAccess() =>
+        CheckAccess(NativeMethods.AXIsProcessTrusted, NativeMethods.CGPreflightPostEventAccess);
+
+    internal static Access CheckAccess(Func<bool> trusted, Func<bool> posting)
     {
         try
         {
-            if (!NativeMethods.AXIsProcessTrusted()) return Access.AccessibilityDenied;
-            return NativeMethods.CGPreflightPostEventAccess() ? Access.Granted : Access.PostingDenied;
+            if (!trusted()) return Access.AccessibilityDenied;
+            return posting() ? Access.Granted : Access.PostingDenied;
         }
         catch (Exception)
         {
@@ -48,38 +40,66 @@ public sealed class MacOSPermissionService : IPermissionService
         }
     }
 
-    // Shows macOS's own prompt and adds SilentTyper to the Accessibility list,
-    // so the user only has to flip the switch.
-    internal static void Prompt()
+    public static string Describe(Access access) => access switch
     {
-        try
+        Access.PostingDenied => "Accessibility is on. macOS still blocks sending keys. Check again, then quit and reopen this copy if still blocked.",
+        Access.CheckFailed => "Couldn’t check macOS access. Try again or quit and reopen SilentTyper.",
+        Access.Granted => "Accessibility and keyboard posting are enabled.",
+        _ => $"Enable {AppName} in Privacy & Security → Accessibility. If already on, use Show in Finder to add this exact copy with +."
+    };
+
+    private Access? _prompted;
+    public void RequestPermissions()
+    {
+        var access = CheckAccess();
+        if (access == Access.Granted) return;
+        if (_prompted != access)
         {
-            if (NativeMethods.AXIsProcessTrusted()) NativeMethods.CGRequestPostEventAccess();
-            else NativeMethods.PromptForAccessibility();
+            _prompted = access;
+            try
+            {
+                if (access == Access.AccessibilityDenied) NativeMethods.PromptForAccessibility();
+                if (access == Access.PostingDenied) NativeMethods.CGRequestPostEventAccess();
+            }
+            catch (Exception) { /* Settings remains available without the prompt. */ }
         }
-        catch (Exception)
-        {
-            // Opening System Settings below still lets the user grant access.
-        }
+        Open(AccessibilitySettings);
     }
 
-    private static void OpenSettings() => RunQuietly("/usr/bin/open", AccessibilitySettings);
+    public static bool Reveal() => Environment.ProcessPath is { } path && Open("-R", RunningBundle ?? path);
 
-    private static void RunQuietly(string file, string arguments)
+    public static bool ScheduleRestart()
+    {
+        if (RunningBundle != InstallPath) return false;
+        try
+        {
+            var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+            info.ArgumentList.Add("-c");
+            info.ArgumentList.Add("""
+                for i in $(/usr/bin/seq 1 300); do
+                  if ! kill -0 "$1" 2>/dev/null; then exec /usr/bin/open "$2"; fi
+                  /bin/sleep .1
+                done
+                exit 1
+                """);
+            info.ArgumentList.Add("restart");
+            info.ArgumentList.Add(Environment.ProcessId.ToString());
+            info.ArgumentList.Add(InstallPath);
+            using var process = Process.Start(info);
+            return process != null;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static bool Open(params string[] arguments)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(file, arguments)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            });
-            process?.WaitForExit(3000);
+            var info = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+            foreach (var argument in arguments) info.ArgumentList.Add(argument);
+            using var process = Process.Start(info);
+            return process != null;
         }
-        catch (Exception)
-        {
-        }
+        catch (Exception) { return false; }
     }
 }

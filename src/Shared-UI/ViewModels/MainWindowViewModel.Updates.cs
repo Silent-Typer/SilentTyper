@@ -87,9 +87,15 @@ public sealed partial class MainWindowViewModel
                 timeout.Dispose();
                 _installation = null;
                 IsEditable = true;
-                UpdateStatus = error is UnauthorizedAccessException
-                    ? "Move SilentTyper to a writable folder and check again."
-                    : "Update stopped. Check the connection and app folder, then try Settings → About.";
+                UpdateStatus = error switch
+                {
+                    DirectoryNotFoundException when IsMac => "Open /Applications/SilentTyper.app and try again.",
+                    NotSupportedException when IsMac => "Development copies require a manual update. Keep your installed release separate.",
+                    UnauthorizedAccessException when IsMac => "Applications is read-only. Ask an administrator to install the verified update.",
+                    UnauthorizedAccessException => "Move SilentTyper to a writable folder and check again.",
+                    InvalidDataException => "Update verification failed. Your installation is unchanged.",
+                    _ => "Update stopped. Check the connection and app folder, then try Settings → About."
+                };
                 OnPropertyChanged(nameof(CanCheckUpdates));
             }
             return false;

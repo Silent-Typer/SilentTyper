@@ -41,11 +41,9 @@ public sealed partial class App : Application
             void BeginUpdates(object? sender, EventArgs args)
             {
                 _mainWindow.Opened -= BeginUpdates;
-#if WINDOWS
                 if (Environment.GetEnvironmentVariable("SILENTTYPER_LAUNCH_TEST") == "1" &&
                     !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SILENTTYPER_DATA_DIRECTORY")))
                     DiagnosticLog.Write("Main window opened");
-#endif
                 _viewModel.StartUpdateChecks(GitHubUpdates.CreateClient());
             }
             desktop.Exit += OnExit;

@@ -178,7 +178,11 @@ public sealed partial class SettingsService
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 "Library",
                 "Application Support",
+#if MACOS
+                SilentTyper.Platform.MacOS.MacOSPermissionService.AppName);
+#else
                 "SilentTyper");
+#endif
         }
 
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilentTyper");

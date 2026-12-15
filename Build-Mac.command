@@ -5,11 +5,8 @@
 # Result:     SilentTyper.app packaged for Finder
 #             + artifacts/<version>/Downloads/SilentTyper-<version>-osx-arm64.zip
 #
-# Why it signs with a fixed local identity: macOS remembers the Accessibility
-# permission by the app's signature. Older builds used a throwaway ("ad-hoc")
-# signature that changed on every rebuild, so the switch in System Settings
-# looked ON but silently stopped working. A fixed identity keeps the
-# permission working across rebuilds.
+# Development builds use a separate identity. Ad-hoc signatures can change
+# on each rebuild, so macOS may require a new grant.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
@@ -25,7 +22,12 @@ app="$work/SilentTyper.app"
 zip_path="$release/Downloads/SilentTyper-$version-osx-arm64.zip"
 [[ ! -e "$zip_path" && ! -e "$out_dir/SilentTyper.app" ]] || { echo "Version $version already exists. Choose a new version." >&2; exit 1; }
 identity="${SILENTTYPER_SIGN_IDENTITY:-SilentTyper Rebuild Local Code Signing}"
-bundle_id="com.silenttyper.app"
+bundle_id="com.silenttyper.app.dev"
+team="${SILENTTYPER_DEVELOPER_TEAM:-}"
+if [[ -n "$team" ]]; then
+  [[ "$team" =~ ^[A-Z0-9]{10}$ && "$identity" == "Developer ID Application: "* ]] || exit 2
+  bundle_id="com.silenttyper.app"
+fi
 
 say() { printf '\n\033[1;36m%s\033[0m\n' "$1"; }
 
@@ -65,6 +67,14 @@ cp "$here/src/Shared-UI/Assets/Fonts/OFL.txt" "$app/Contents/Resources/JetBrains
 cp "$here/packaging/mac/Info.plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$app/Contents/Info.plist"
+plist="$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" "$plist"
+if [[ -n "$team" ]]; then
+  /usr/libexec/PlistBuddy -c "Add :SilentTyperTeam string $team" "$plist"
+else
+  /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName SilentTyper Dev" "$plist"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleName SilentTyper Dev" "$plist"
+fi
 chmod 755 "$app/Contents/MacOS/SilentTyper"
 test -f "$app/Contents/MacOS/libSessionPanel.dylib"
 
@@ -75,12 +85,20 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/SilentTyper.icns"
 
-# ---- Signing (stable identity => permissions survive rebuilds) ------------
+# ---- Signing and verification ------------
 say "3/4  Signing..."
 # Do not silently change identity or import certificates into the user's keychain.
 # Set SILENTTYPER_SIGN_IDENTITY=- explicitly for an ad-hoc development build.
-codesign --force --deep --timestamp=none --identifier "$bundle_id" --sign "$identity" "$app"
-codesign --verify --strict --deep "$app"
+if [[ -n "$team" ]]; then
+  for library in "$app"/Contents/MacOS/*.dylib; do
+    codesign --force --timestamp --options runtime --sign "$identity" "$library"
+  done
+  codesign --force --timestamp --options runtime --entitlements "$here/packaging/mac/Runtime.entitlements" --identifier "$bundle_id" --sign "$identity" "$app"
+  codesign --verify --strict --deep -R="identifier \"$bundle_id\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists" "$app"
+else
+  codesign --force --deep --timestamp=none --identifier "$bundle_id" --sign "$identity" "$app"
+  codesign --verify --strict --deep "$app"
+fi
 
 ## Package ----------------------------------------------------
 say "4/4  Packaging the Apple Silicon app..."
@@ -94,5 +112,8 @@ python3 tools/update_package.py "$out_dir/SilentTyper.app" osx-arm64
 say "Done!"
 echo "  Package: $zip_path"
 echo "  Signature: $identity"
-echo "Quit any previous copy. Extract the ZIP and drag SilentTyper.app to Applications."
-echo "On first launch, click Open Accessibility and enable SilentTyper under Accessibility."
+if [[ -n "$team" ]]; then
+  echo "Verify notarization before distribution. Install as /Applications/SilentTyper.app."
+else
+  echo "Development build. Rename the extracted app to SilentTyper Dev.app before moving to Applications. Do not replace a release."
+fi

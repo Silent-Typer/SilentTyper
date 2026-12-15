@@ -14,7 +14,9 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        var allowMultiple = args.Contains("--allow-multiple", StringComparer.OrdinalIgnoreCase);
+        var allowMultiple = Environment.GetEnvironmentVariable("SILENTTYPER_LAUNCH_TEST") == "1" &&
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SILENTTYPER_DATA_DIRECTORY")) &&
+            args.Contains("--allow-multiple", StringComparer.OrdinalIgnoreCase);
         var applicationArguments = args
             .Where(argument => !string.Equals(argument, "--allow-multiple", StringComparison.OrdinalIgnoreCase))
             .ToArray();

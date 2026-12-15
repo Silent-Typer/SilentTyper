@@ -34,7 +34,7 @@
         <Path Grid.Row="1" Data="M10 2L18 5V9Q18 15 10 19Q2 15 2 9V5Z M6 10L9 13L14 7"/>
         <StackPanel Grid.Column="1" Grid.Row="1" Spacing="4">
           <TextBlock Text="Enable typing in other apps" FontSize="15" FontWeight="SemiBold"/>
-          <TextBlock Classes="guide" Text="Allow Accessibility so SilentTyper can send keys and pause when you interrupt."/>
+          <TextBlock Classes="guide" Text="Accessibility lets SilentTyper check the destination, send your draft and pause on input. Preview needs no access. Drafts stay on this Mac."/>
         </StackPanel>
         <Path Grid.Row="2" Data="M3 2L17 10L11 11L9 18Z"/>
         <StackPanel Grid.Column="1" Grid.Row="2" Spacing="4">

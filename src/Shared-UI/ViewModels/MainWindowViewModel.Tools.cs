@@ -212,9 +212,8 @@ public sealed partial class MainWindowViewModel
     public void RunDiagnostics()
     {
         if (!IsEditable) return;
-        var allowed = RefreshPermissions();
-        var access = IsMac ? (allowed ? "Accessibility and posting enabled" : PermissionDetail) :
-            "Windows may block elevated destinations.";
+        RefreshPermissions();
+        var platform = IsMac ? "macOS" : "Windows · Elevated destinations may block typing.";
         var keys = HotkeysAvailable ? $"Shortcuts registered · Start {AppliedStartHotkey}" : HotkeyStatus;
         string events;
         try
@@ -232,7 +231,7 @@ public sealed partial class MainWindowViewModel
             events = "Keyboard check unavailable";
         }
         var version = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3);
-        Diagnostics = $"SilentTyper {version}  ·  {(IsMac ? "macOS" : "Windows")}\n\n{access}\n\n{keys}\n\n{events}";
+        Diagnostics = $"SilentTyper {version}  ·  {platform}\n\n{keys}\n\n{events}";
     }
 
     private bool _savedOriginal;
