@@ -116,15 +116,17 @@ public sealed partial class MainWindowViewModel
         private set
         {
             if (!SetProperty(ref _needsPermission, value)) return;
+            OnPropertyChanged(nameof(AccessHeading));
             RefreshWorkflowCommands();
         }
     }
 
+    public string AccessHeading => NeedsPermission ? "Typing access needed" : "Typing access granted";
     public bool IsMac => OperatingSystem.IsMacOS();
     public RelayCommand CheckPermissionCommand { get; private set; } = null!;
 #if MACOS
     public string LocationWarning => $"Running outside {MacAccess.InstallPath}. Quit and open the installed copy before granting access.";
-    public bool OfferRestart => !UnexpectedLocation && _lastAccess == MacAccess.Access.PostingDenied;
+    public bool OfferRestart => !UnexpectedLocation && _lastAccess is (MacAccess.Access.PostingDenied or MacAccess.Access.PostingOnly);
     public bool UnexpectedLocation => _permissions is MacAccess && MacAccess.RunningBundle != MacAccess.InstallPath;
     public string RunningCopy => MacAccess.RunningBundle ?? Environment.ProcessPath ?? "Unknown location";
 #else

@@ -258,6 +258,7 @@ public sealed partial class MainWindow
     {
         if (!Model.IsEditable) return;
         var dialog = new WelcomeWindow { DataContext = Model };
+        if (Model.IsMac) dialog.Activated += (_, _) => Model.RefreshPermissions();
         dialog.Practice.Click += (_, _) =>
         {
             dialog.Close();

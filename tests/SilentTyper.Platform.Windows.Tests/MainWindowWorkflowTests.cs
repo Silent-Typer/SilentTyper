@@ -29,9 +29,11 @@ public sealed class MainWindowWorkflowTests
                     _ => new DesktopServices(new FakeInjector(), new FakeTargets(), new FakeGuard(), new FakeMonitor(),
                         new FakeCues(), new FakeHotkeys(), permissions), new ManualClock());
                 Assert.IsFalse(model.NeedsPermission);
+                Assert.AreEqual("Typing access granted", model.AccessHeading);
                 permissions.HasRequiredPermissions = false;
                 model.CheckPermissionCommand.Execute(null);
                 Assert.IsTrue(model.NeedsPermission);
+                Assert.AreEqual("Typing access needed", model.AccessHeading);
                 permissions.HasRequiredPermissions = true;
                 model.CheckPermissionCommand.Execute(null);
                 Assert.IsFalse(model.NeedsPermission);

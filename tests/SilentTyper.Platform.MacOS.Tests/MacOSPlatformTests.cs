@@ -18,7 +18,9 @@ public sealed class MacOSPlatformTests
         posting = true;
         Assert.AreEqual(MacOSPermissionService.Access.Granted, Check());
         trusted = false;
-        Assert.AreEqual(MacOSPermissionService.Access.AccessibilityDenied, Check());
+        Assert.AreEqual(MacOSPermissionService.Access.PostingOnly, Check());
+        trusted = true;
+        Assert.AreEqual(MacOSPermissionService.Access.Granted, Check());
         Assert.AreEqual(MacOSPermissionService.Access.CheckFailed,
             MacOSPermissionService.CheckAccess(() => true, () => throw new EntryPointNotFoundException()));
     }

@@ -20,7 +20,7 @@ for attempt in {1..120}; do
   if [[ -n "$pid" && -f "$log" ]] && grep -Fq "Main window opened" "$log"; then
     sleep 5
     if ps -ww -p "$pid" -o command= | grep -Fq "$exe" &&
-       grep -q 'Running copy=.* access=' "$log"; then
+       grep -Eq 'Running copy=.* access=(Granted|PostingOnly|PostingDenied|AccessibilityDenied)$' "$log"; then
       if grep -q 'Tray icon unavailable' "$log"; then
         kill -TERM "$pid"
         echo "The native menu failed to load." >&2
