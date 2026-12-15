@@ -42,6 +42,16 @@ public sealed class InstallerTests
     }
 
     [TestMethod]
+    public void RequireExactDeveloperTeamInSigningRule()
+    {
+        var requirement = UpdateInstaller.PublisherRequirement("A123456789");
+        StringAssert.Contains(requirement, "anchor apple generic");
+        StringAssert.Contains(requirement, "certificate leaf[subject.OU] = \"A123456789\"");
+        foreach (var invalid in new[] { "", "A123456789\n", "team", "A123456789 or true" })
+            Assert.ThrowsExactly<InvalidDataException>(() => UpdateInstaller.PublisherRequirement(invalid));
+    }
+
+    [TestMethod]
     public async Task RejectBadDigestRedirectAndReplayBeforeExtracting()
     {
         var dir = Directory.CreateTempSubdirectory();

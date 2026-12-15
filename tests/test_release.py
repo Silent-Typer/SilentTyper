@@ -3,6 +3,8 @@ from contextlib import redirect_stdout
 from hashlib import sha256
 from io import BytesIO, StringIO
 import json
+import subprocess
+import sys
 from pathlib import Path
 import plistlib
 import tarfile
@@ -32,14 +34,16 @@ class ReleaseTests(unittest.TestCase):
         for platform in release.NAMES:
             self.package(platform)
 
-    def package(self, platform, version="4.1.0", mismatch=False):
+    def package(self, platform, version="4.1.0", mismatch=False, identifier="com.silenttyper.app.dev"):
         folder = self.source / platform
         folder.mkdir(parents=True, exist_ok=True)
         stem = folder / f"SilentTyper-4.1.0-{platform}"
         if platform == "osx-arm64":
             prefix = "SilentTyper.app/"
             files = {"Contents/MacOS/SilentTyper": b"app",
-                     "Contents/Info.plist": plistlib.dumps({"CFBundleShortVersionString": version})}
+                     "Contents/Info.plist": plistlib.dumps({
+                         "CFBundleShortVersionString": version, "CFBundleVersion": version,
+                         "CFBundleExecutable": "SilentTyper", "CFBundleIdentifier": identifier})}
         else:
             prefix = "SilentTyper/"
             files = {"SilentTyper.exe": b"app", "SilentTyper.version": (version + "\r\n").encode()}
@@ -56,6 +60,11 @@ class ReleaseTests(unittest.TestCase):
             release.prepare(self.source, self.staged)
         self.assertEqual(notes.getvalue().strip(), "New build")
         self.assertEqual(len(list(self.staged.iterdir())), 5)
+
+    def test_reject_unrelated_bundle(self):
+        self.package("osx-arm64", identifier="org.example.other")
+        with self.assertRaises(ValueError):
+            self.prepare()
 
     def test_stale_version_in_both_formats(self):
         for platform in release.NAMES:
@@ -100,3 +109,39 @@ class ReleaseTests(unittest.TestCase):
         for name in release.NAMES.values():
             self.assertIn(release.BASE + name, result)
         self.assertTrue(result.startswith("Intro\n") and result.endswith("\nEnd"))
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "Uses Linux stand-ins for Launch Services and plutil")
+class MacSwapTests(unittest.TestCase):
+    def test_swap_and_recovery_in_disposable_folders(self):
+        source = (Path(__file__).resolve().parents[1] / "src/Shared-UI/Services/UpdateInstaller.cs").read_text()
+        script = source.split('info.ArgumentList.Add("""', 1)[1].split('""");', 1)[0]
+        self.assertIn('/usr/bin/open -n', script)
+        script = script.replace('/usr/bin/plutil', 'echo_version').replace('/usr/bin/open', 'open_app')
+        script = """
+            echo_version() { cat "$6"; }
+            open_app() { test -f "$2/launchable"; }
+        """ + script
+        for case in ("success", "missing", "failed_launch", "newer_installed"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as root:
+                current = Path(root) / "Test Applications" / "SilentTyper.app"
+                (current / "Contents").mkdir(parents=True)
+                version = "4.0.0" if case == "newer_installed" else "1.0.0"
+                (current / "Contents/Info.plist").write_text(version)
+                (current / "launchable").touch()
+                stage = Path(root) / ".stage"
+                stage.mkdir()
+                candidate = stage / "SilentTyper.app"
+                if case != "missing":
+                    candidate.mkdir()
+                    (candidate / "new").touch()
+                    if case != "failed_launch":
+                        (candidate / "launchable").touch()
+                result = subprocess.run(["/bin/sh", "-c", script, "update", "99999999", current, "1.0.0"],
+                                        cwd=stage, timeout=5)
+                self.assertEqual(result.returncode, 0 if case == "success" else 1)
+                previous = stage / "Previous" if case == "success" else current
+                self.assertEqual((previous / "Contents/Info.plist").read_text(), version)
+                self.assertEqual((current / "new").exists(), case == "success")
+                self.assertEqual((stage / "Failed/new").exists(), case == "failed_launch")
+                self.assertFalse((stage / "Previous.app").exists())

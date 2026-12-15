@@ -45,7 +45,15 @@ def check_pair(archive, update, platform, version):
         marker = "Contents/Info.plist" if mac else "SilentTyper.version"
         require(marker in files, f"Missing version metadata for {platform}")
         data = z.read(prefix + marker)
-        actual = plistlib.loads(data).get("CFBundleShortVersionString") if mac else data.decode("ascii").strip()
+        if mac:
+            info = plistlib.loads(data)
+            require(info.get("CFBundleIdentifier") in ("com.silenttyper.app", "com.silenttyper.app.dev"),
+                    "Unexpected bundle identifier")
+            require(info.get("CFBundleExecutable") == "SilentTyper", "Unexpected executable")
+            require(info.get("CFBundleVersion") == version, "Unexpected bundle version")
+            actual = info.get("CFBundleShortVersionString")
+        else:
+            actual = data.decode("ascii").strip()
         require(actual == version, f"Packaged version differs from VERSION for {platform}")
     require(expected in files, f"No executable for {platform}")
     with tarfile.open(update, "r:gz") as tar:
