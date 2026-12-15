@@ -125,7 +125,7 @@ public sealed partial class MainWindowViewModel
 #if MACOS
     public string LocationWarning => $"Running outside {MacAccess.InstallPath}. Quit and open the installed copy before granting access.";
     public bool OfferRestart => !UnexpectedLocation && _lastAccess == MacAccess.Access.PostingDenied;
-    public bool UnexpectedLocation => MacAccess.RunningBundle != MacAccess.InstallPath;
+    public bool UnexpectedLocation => _permissions is MacAccess && MacAccess.RunningBundle != MacAccess.InstallPath;
     public string RunningCopy => MacAccess.RunningBundle ?? Environment.ProcessPath ?? "Unknown location";
 #else
     public string LocationWarning => "";

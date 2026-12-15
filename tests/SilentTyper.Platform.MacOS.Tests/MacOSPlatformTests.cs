@@ -33,6 +33,15 @@ public sealed class MacOSPlatformTests
     }
 
     [TestMethod]
+    public void RevokedPostingBlocksTheVeryNextAction()
+    {
+        var injector = new MacOSInputInjector((_, _) => Assert.Fail("Unexpected keyboard event"),
+            () => false, () => MacOSPermissionService.Access.PostingDenied);
+        var result = injector.Inject(InputAction.Unicode("x"));
+        Assert.IsFalse(result.Success);
+    }
+
+    [TestMethod]
     public void HeldPhysicalModifierBlocksPosting()
     {
         var injector = new MacOSInputInjector((_, _) => Assert.Fail("Unexpected keyboard event"), () => true);
@@ -59,7 +68,7 @@ public sealed class MacOSPlatformTests
             Assert.AreEqual(MacOSInputInjector.EventMarker,
                 NativeMethods.CGEventGetIntegerValueField(e, NativeMethods.CgEventSourceUserData));
             flags.Add(NativeMethods.CGEventGetFlags(e));
-        }, () => false);
+        }, () => false, () => MacOSPermissionService.Access.Granted);
         foreach (var c in "First sentence. Another one! Third?")
         {
             Assert.IsTrue(injector.Inject(new InputAction(InputActionKind.UnicodeText, c.ToString(), 1)).Success);

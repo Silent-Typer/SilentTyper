@@ -7,17 +7,18 @@ public sealed class MacOSInputInjector : IInputInjector
 {
     internal const long EventMarker = 0x53494C454E545459;
     private const int DefaultHoldMilliseconds = 60;
-    private const int PermissionCheckInterval = 40;
     // Both sides of Command, Shift, Option and Control. Synthetic Shift flags on
     // printable characters must never be mistaken for a held physical key.
     private static readonly ushort[] ModifierKeys = [54, 55, 56, 60, 58, 61, 59, 62];
-    private int _actionsSincePermissionCheck;
+    private readonly Func<MacOSPermissionService.Access> _access;
 
     private readonly Action<uint, nint> _post;
-    public MacOSInputInjector() : this(NativeMethods.CGEventPost) { }
+    public MacOSInputInjector() : this(NativeMethods.CGEventPost, AnyModifierIsDown, MacOSPermissionService.CheckAccess) { }
     private readonly Func<bool> _modifierDown;
-    internal MacOSInputInjector(Action<uint, nint> post, Func<bool>? modifierDown = null)
+    internal MacOSInputInjector(Action<uint, nint> post, Func<bool>? modifierDown = null,
+        Func<MacOSPermissionService.Access>? access = null)
     {
+        _access = access ?? MacOSPermissionService.CheckAccess;
         _post = post;
         _modifierDown = modifierDown ?? AnyModifierIsDown;
     }
@@ -36,7 +37,7 @@ public sealed class MacOSInputInjector : IInputInjector
 
     public InjectionResult PrepareForSession()
     {
-        var access = MacOSPermissionService.CheckAccess();
+        var access = _access();
         if (access != MacOSPermissionService.Access.Granted)
             return InjectionResult.Failed(1, MacOSPermissionService.Describe(access));
 
@@ -45,7 +46,6 @@ public sealed class MacOSInputInjector : IInputInjector
             return InjectionResult.Failed(0, "Release Control, Option, Shift, and Command before typing starts.");
         }
 
-        _actionsSincePermissionCheck = 0;
         return InjectionResult.Ok;
     }
 
@@ -56,15 +56,11 @@ public sealed class MacOSInputInjector : IInputInjector
             return InjectionResult.Failed(0, "Release Control, Option, Shift, and Command before typing resumes.");
         }
 
-        // Checking permission on every key is wasted work; a periodic check
-        // still catches the user switching SilentTyper off mid-run.
-        if (++_actionsSincePermissionCheck >= PermissionCheckInterval)
-        {
-            _actionsSincePermissionCheck = 0;
-            var access = MacOSPermissionService.CheckAccess();
-            if (access != MacOSPermissionService.Access.Granted)
-                return InjectionResult.Failed(1, MacOSPermissionService.Describe(access));
-        }
+        // A slow session can take minutes to send 40 actions. Never advance
+        // past an action when the system already reports posting is blocked.
+        var access = _access();
+        if (access != MacOSPermissionService.Access.Granted)
+            return InjectionResult.Failed(1, MacOSPermissionService.Describe(access));
 
         var hold = action.HoldMilliseconds > 0 ? action.HoldMilliseconds : DefaultHoldMilliseconds;
         return action.Kind switch

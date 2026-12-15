@@ -937,6 +937,7 @@
           </ScrollViewer>
           <StackPanel IsVisible="{Binding IsMac}" Spacing="4">
             <TextBlock Text="Troubleshoot Permissions" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding PermissionDetail}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock Text="{Binding RunningCopy}" TextWrapping="Wrap"/>
             <Button Classes="quiet" Content="Show in Finder" Command="{Binding RevealAppCommand}"/>
             <TextBlock TextWrapping="Wrap" Text="Multiple entries? Quit older copies. In Accessibility, remove only obsolete SilentTyper entries with −, then add the Applications copy with +."/>

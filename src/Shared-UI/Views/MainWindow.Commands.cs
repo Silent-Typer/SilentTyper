@@ -334,6 +334,7 @@ public sealed partial class MainWindow
         }
         Model.EditingShortcuts = true;
         var window = _settings = new SettingsWindow { DataContext = Model };
+        if (Model.IsMac) window.Activated += (_, _) => Model.RefreshPermissions();
         window.SetPages(_pages, index, section =>
         {
             _recording = null;
