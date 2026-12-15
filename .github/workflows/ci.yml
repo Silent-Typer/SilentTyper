@@ -95,7 +95,7 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then py=python; else py=python3; fi
           "$py" tools/release.py check "${{ matrix.platform }}"
-      - if: startsWith(github.ref, 'refs/tags/')
+      - if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/3.3.0-beta.1' && github.repository == 'Silent-Typer/SilentTyper')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.platform }}
@@ -138,3 +138,44 @@ jobs:
           gh release create "$GITHUB_REF_NAME" staged/* --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "Silent Typer ${GITHUB_REF_NAME#v}" --notes-file notes.md
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+
+  beta:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/3.3.0-beta.1' && github.repository == 'Silent-Typer/SilentTyper'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: packages
+      - name: Validate packages and prepare beta downloads
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = 3.3.0
+          python3 tools/release.py prepare packages staged
+          cd staged
+          sha256sum -c SHA256SUMS
+          sha256sum *.zip > SHA256SUMS
+      - name: Create a prerelease draft for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Download the ZIP for your computer under **Assets**. The source archives are for developers.
+
+          **Mac (Apple Silicon, macOS 14+)** — Download **SilentTyper-macOS-arm64.zip**. Quit all copies, unzip, rename the app to **SilentTyper Dev.app**, then move it to Applications. Keep your existing release. Open the Dev copy and use **Open Accessibility Settings** to enable SilentTyper Dev. This beta uses separate settings and drafts. It is ad-hoc signed and unnotarized. macOS may block it.
+
+          **Windows (x64)** — Download **SilentTyper-Windows-x64.zip**, extract the entire folder and open SilentTyper.exe. This build is unsigned.
+
+          This beta improves Mac permission checks, identifies the running copy and checks access before every typing action. Test with a sample in an empty document. Save work first. Development builds require manual updates.
+          NOTES
+          echo >> notes.md
+          echo "Source commit $GITHUB_SHA" >> notes.md
+          gh release create v3.3.0-beta.1 staged/*.zip staged/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "SilentTyper 3.3.0 Beta 1" --notes-file notes.md
